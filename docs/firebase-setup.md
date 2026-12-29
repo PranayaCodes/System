@@ -31,7 +31,8 @@ Firebase moves its menus around now and then. If a name below doesn't match, loo
 1. On the project overview page click the web icon `</>`, give the app a nickname, leave
    Firebase Hosting unticked if it asks, and click **Register app**.
 2. Copy the `firebaseConfig` object it shows into `js/firebase-config.js`, replacing
-   `null`. (Or paste it to Claude and it will do this.) You can find it again under
+   the values there, and put the project ID in `.firebaserc`. (Or paste it to Claude and
+   it will do this.) You can find it again under
    **Project settings → General → Your apps**.
 
 These values are not secret: every visitor's browser gets them. The rules in
@@ -51,13 +52,13 @@ cd System
 ```
 
 ```bash
-firebase deploy --project YOUR-PROJECT-ID
+firebase deploy
 ```
 
 To update the site later, run `git pull` in that folder and deploy again.
 
 On your own computer with Node.js installed, run `npx firebase-tools login` once and
-then `npx firebase-tools deploy --project YOUR-PROJECT-ID` in this folder.
+then `npx firebase-tools deploy` in this folder.
 
 This uploads the app and the database rules. Your app is then live at
 `https://YOUR-PROJECT-ID.firebaseapp.com` (and `.web.app`). Share the
@@ -79,7 +80,7 @@ Friends (on the People screen) need nothing extra in the console, but they do ne
 newest `firestore.rules`. If you deployed the site before friends existed, deploy again:
 
 ```bash
-npx firebase-tools deploy --only firestore:rules,hosting --project YOUR-PROJECT-ID
+firebase deploy --only firestore:rules,hosting
 ```
 
 - `cards/<your id>`: what friends see. Readable by you and the friends you accepted.

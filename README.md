@@ -55,7 +55,7 @@ The design choices are based on habit and motivation research, collected in [`do
 - Everything between two friends can be read by those two only, and removing a friend deletes it. **Turn off friends** deletes your card, your code and all friendships. The rules are in [`firestore.rules`](firestore.rules).
 
 ## Accounts and saving
-- **Website:** the first screen is **Continue with Google** (Firebase Authentication), and progress saves to Firestore, private to each player. Setup steps: [docs/firebase-setup.md](docs/firebase-setup.md). Until `js/firebase-config.js` has a config, the app runs without accounts.
+- **Website:** the first screen is **Continue with Google** (Firebase Authentication), and progress saves to Firestore, private to each player. Setup steps: [docs/firebase-setup.md](docs/firebase-setup.md). Using your own Firebase project? Put its values in `js/firebase-config.js` and `.firebaserc`. With `null` as the config, the app runs without accounts.
 - **Inside claude.ai:** the artifact uses your Claude account and the claude.ai artifact database instead.
 - **Always:** a copy is kept in the browser's localStorage, so the app works offline.
 
@@ -90,7 +90,7 @@ Your progress is saved in the browser (localStorage). When the app runs as a cla
 | `js/globe.js`, `js/land.js` | The pixel globe and its land map (made by `tools/build-land.mjs`) |
 | `js/places.js`, `js/paint.js` | The 38 places and 7 trek panoramas, and the painter they use |
 | `js/cloud.js` | Google sign-in and Firestore saves for the website |
-| `js/firebase-config.js` | Your Firebase web config (empty until set up) |
+| `js/firebase-config.js`, `.firebaserc` | Which Firebase project the website uses |
 | `js/vendor/firebase.js` | Firebase SDK, bundled by `tools/build-firebase.sh` |
 | `firestore.rules`, `firebase.json` | Database rules and hosting setup for Firebase |
 | `js/art.js` | Items, icons and rank crests: pixel sprites drawn as SVG |
