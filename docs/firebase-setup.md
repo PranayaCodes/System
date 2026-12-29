@@ -54,3 +54,21 @@ domains**, or Google sign-in will refuse it.
   progress on that device only; signing in later moves that progress into the account.
 - Saves live at `users/<your id>/save/profile` and `users/<your id>/days/<date>`.
 - Inside claude.ai the app ignores Firebase and uses the claude.ai account instead.
+
+## Friends
+Friends (on the People screen) need nothing extra in the console, but they do need the
+newest `firestore.rules`. If you deployed the site before friends existed, deploy again:
+
+```bash
+npx firebase-tools deploy --only firestore:rules,hosting --project YOUR-PROJECT-ID
+```
+
+- `cards/<your id>`: what friends see. Readable by you and the friends you accepted.
+- `codes/<code>`: your invite code. Someone signed in can look up a code they were
+  given, but nobody can list codes.
+- `links/<two ids>`: a request or friendship, with the latest cheers, the next plan and
+  this week's team quest. Readable by those two people only.
+
+The app reads these when you open People, not all the time, so a small group of
+friends should stay well inside the free plan. If you delete a player in Firebase
+Authentication, their documents stay: ask them to use **Turn off friends** first.

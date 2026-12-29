@@ -1,10 +1,109 @@
 rules_version = '2';
-// Each player can read and write only their own save, under users/<their id>.
-// Everything else is closed.
+// Who can read and write what. Everything not listed here is closed.
+//
+//   users/<you>/...      your save: only you
+//   cards/<you>          the few things friends may see about you
+//   codes/<code>         an invite code: anyone signed in can look up one they were given,
+//                        nobody can list them
+//   links/<a>_<b>        a request or a friendship between two people, readable by those two
+//     cheers/<from>        the latest cheer from one to the other
+//     shared/plan          the next time you meet
+//     shared/team          this week's team quest
 service cloud.firestore {
   match /databases/{database}/documents {
+    function me() { return request.auth.uid; }
+    function signedIn() { return request.auth != null; }
+    function data() { return request.resource.data; }
+    function text(v, max) { return v is string && v.size() <= max; }
+    function name(v) { return text(v, 24) && v.size() > 0; }
+    function count(v) { return v is int && v >= 0 && v <= 100000; }
+    function pairOf(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function linkOf(pair) { return get(/databases/$(database)/documents/links/$(pair)).data; }
+    function inLink(pair) { return signedIn() && me() in linkOf(pair).members; }
+    function friendsIn(pair) { return inLink(pair) && linkOf(pair).state == 'on'; }
+
     match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if signedIn() && me() == uid;
+    }
+
+    match /cards/{uid} {
+      allow get: if signedIn() && (me() == uid || friendsIn(pairOf(me(), uid)));
+      allow create, update: if signedIn() && me() == uid
+        && data().keys().hasOnly(['name', 'level', 'rank', 'place', 'title', 'active', 'week', 'at'])
+        && name(data().name) && count(data().level) && data().rank in ['E', 'D', 'C', 'B', 'A', 'S']
+        && text(data().place, 24) && text(data().title, 24)
+        && (data().active == null || count(data().active)) && text(data().week, 10)
+        && data().at == request.time;
+      allow delete: if signedIn() && me() == uid;
+    }
+
+    match /codes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && code.matches('^[A-HJKMNP-Z2-9]{8}$')
+        && data().keys().hasOnly(['uid', 'name']) && data().uid == me() && name(data().name);
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
+    match /links/{pair} {
+      function other() { return data().members[0] == me() ? data().members[1] : data().members[0]; }
+      allow read: if signedIn() && me() in resource.data.members;
+      // You can only ask someone whose current invite code you have
+      allow create: if signedIn()
+        && data().keys().hasOnly(['members', 'from', 'state', 'code', 'names', 'at'])
+        && data().members is list && data().members.size() == 2 && me() in data().members && other() != me()
+        && pair == pairOf(data().members[0], data().members[1])
+        && pair == data().members[0] + '_' + data().members[1]
+        && data().from == me() && data().state == 'asked' && data().at == request.time
+        && text(data().code, 8)
+        && data().names.keys().hasOnly(data().members) && name(data().names[me()])
+        && data().names[other()] == get(/databases/$(database)/documents/codes/$(data().code)).data.name
+        && get(/databases/$(database)/documents/codes/$(data().code)).data.uid == other();
+      // Only the person who was asked can say yes, and nothing else can change
+      allow update: if signedIn() && me() in resource.data.members && resource.data.from != me()
+        && resource.data.state == 'asked' && data().state == 'on'
+        && data().diff(resource.data).affectedKeys().hasOnly(['state']);
+      // Either of you can say no or end it
+      allow delete: if signedIn() && me() in resource.data.members;
+
+      match /cheers/{from} {
+        allow get: if friendsIn(pair);
+        allow create, update: if friendsIn(pair) && from == me()
+          && data().keys().hasOnly(['kind', 'at']) && data().kind in ['strong', 'proud', 'keep', 'meet']
+          && data().at == request.time
+          && (resource == null || request.time > resource.data.at + duration.value(6, 'h'));
+        allow delete: if inLink(pair);
+      }
+
+      match /shared/plan {
+        function valid() {
+          return data().keys().hasOnly(['by', 'what', 'where', 'when', 'state', 'at'])
+            && data().by == me() && data().state == 'asked' && data().at == request.time
+            && text(data().what, 60) && data().what.size() > 0 && text(data().where, 60)
+            && data().when.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$');
+        }
+        allow get: if friendsIn(pair);
+        allow create: if friendsIn(pair) && valid();
+        // A new suggestion replaces the old one; an answer comes from the other person
+        allow update: if friendsIn(pair) && (valid()
+          || (resource.data.by != me() && data().state in ['yes', 'no'] && data().diff(resource.data).affectedKeys().hasOnly(['state'])));
+        allow delete: if inLink(pair);
+      }
+
+      match /shared/team {
+        function fresh() {
+          return data().keys().hasOnly(['kind', 'week', 'by', 'parts', 'at'])
+            && data().kind in ['active', 'nature', 'people', 'quests'] && data().by == me()
+            && data().week.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && data().at == request.time
+            && data().parts.keys().hasOnly([me()]) && count(data().parts[me()]);
+        }
+        allow get: if friendsIn(pair);
+        allow create: if friendsIn(pair) && fresh();
+        // Each of you writes only your own number. A new week starts a new quest.
+        allow update: if friendsIn(pair) && ((fresh() && data().week > resource.data.week)
+          || (data().diff(resource.data).affectedKeys().hasOnly(['parts'])
+            && data().parts.diff(resource.data.parts).affectedKeys().hasOnly([me()]) && count(data().parts[me()])));
+        allow delete: if inLink(pair);
+      }
     }
   }
 }

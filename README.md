@@ -30,6 +30,11 @@ Everything is drawn in code as dark pixel art.
   - **Your map**: a fogged map with your camp in the middle. Every place you add lifts the fog, with land painted to match: forest, lake, hills, old stone, town.
   - **Side quests**: three a week (go somewhere, into nature, with people), one swap, and a small journal of what you saw.
   - Personal bests, an 8-week chart, and your total distance measured against real routes.
+- **People**
+  - **Your circle**: up to 15 people you want to keep close, each with their own banner around a campfire. Someone you saw lately stands in the firelight; the longer it has been, the further out they drift. Log that you wrote, talked or met, keep a note of what to ask next time, and get a first line for a message you send from your own phone.
+  - **Phone-free hangouts**: every phone in the middle of the table, one question to take along, and an honest check-in afterwards. The weekly goal is 120 minutes.
+  - **Five-day connection**: one small act a day (thank someone, offer support, ask for help).
+  - **Friends** (website, after sign-in): add people with an invite code, send one of four cheers, share a weekly team quest, and plan when to meet. No feed, no follower counts, no rankings, no chat.
 - **Done for today**: when the day is cleared, the app tells you to close it.
 - **Loot rarity**: quest drops come in four tiers, from common coin pouches to a rare legendary hoard.
 
@@ -41,6 +46,13 @@ The design choices are based on habit and motivation research, collected in [`do
 - Your camp's coordinates stay in that browser's storage. The save, and your account if you sign in, hold only each place's name, note, direction and distance from camp.
 - GPX files are read on your device. The app keeps the distance, time, climb and the shape of the route, without coordinates.
 - A web page can't track you in the background, so the activity clock measures time only.
+
+## Friends and privacy
+
+- Friends are off until you turn them on. The app shows you exactly what friends will see first: name, level, rank, title, world stop, and your active minutes this week if you allow it.
+- Your circle, notes, map, screen time and location are never shared.
+- Nobody can search for you. A friend needs your invite code, and you still have to say yes. You can replace your code at any time.
+- Everything between two friends can be read by those two only, and removing a friend deletes it. **Turn off friends** deletes your card, your code and all friendships. The rules are in [`firestore.rules`](firestore.rules).
 
 ## Accounts and saving
 - **Website:** the first screen is **Continue with Google** (Firebase Authentication), and progress saves to Firestore, private to each player. Setup steps: [docs/firebase-setup.md](docs/firebase-setup.md). Until `js/firebase-config.js` has a config, the app runs without accounts.
@@ -66,11 +78,13 @@ Your progress is saved in the browser (localStorage). When the app runs as a cla
 | `index.html` | Page shell |
 | `css/app.css` | All styles |
 | `css/frames.css` | Pixel panel and button frames, made by `tools/frames.py` |
-| `js/engine.js` | Game rules: XP, levels, streaks, penalties, exams, dungeons, shop, unplug, explore, world journey |
-| `js/data.js` | Ranks, stats, quest packs, places, treks, bounties, activities, side quests, titles and other content |
+| `js/engine.js` | Game rules: XP, levels, streaks, penalties, exams, dungeons, shop, unplug, explore, people, world journey |
+| `js/data.js` | Ranks, stats, quest packs, places, treks, bounties, activities, side quests, people, titles and other content |
 | `js/views.js` | Main screens, as HTML |
 | `js/world.js`, `js/unplug.js`, `js/explore.js` | World, Unplug and Explore screens |
 | `js/fogmap.js` | Paints your own fog map |
+| `js/people.js`, `js/hearth.js` | The People screen, and the campfire scene it shows |
+| `js/friends.js`, `js/social.js` | Friends on the website: storage in Firestore, and the buttons that use it |
 | `js/route.js` | Distance, direction, location and GPX reading, all on the device |
 | `js/ui.js`, `js/chart.js` | Shared helpers and the column chart |
 | `js/globe.js`, `js/land.js` | The pixel globe and its land map (made by `tools/build-land.mjs`) |

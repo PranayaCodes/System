@@ -38,7 +38,7 @@ export function migrate(s) {
   out.stats = { ...base.stats, ...(s.stats || {}) };
   out.streak = { ...base.streak, ...(s.streak || {}) };
   out.days = s.days || {};
-  for (const k of ['screen', 'urges', 'world', 'goals']) out[k] = { ...base[k], ...(s[k] || {}) };
+  for (const k of ['screen', 'urges', 'world', 'goals', 'share', 'team']) out[k] = { ...base[k], ...(s[k] || {}) };
   // Allies and raid bosses gave way to the world journey and weekly treks
   for (const k of ['allies', 'party', 'raid']) delete out[k];
   const renamed = { raider: 'trekker', warbringer: 'long-hauler', 'full-party': null };

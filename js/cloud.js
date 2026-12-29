@@ -18,6 +18,9 @@ async function load() {
   return F;
 }
 
+// The loaded Firebase module and database, for friends.js
+export async function kit() { await load(); return { F, fs }; }
+
 const person = u => (u ? { uid: u.uid, name: u.displayName || '', email: u.email || '' } : null);
 
 // onUser(user or null) runs now and every time the account changes

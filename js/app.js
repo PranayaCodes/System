@@ -3,7 +3,7 @@ import * as E from './engine.js';
 import * as Store from './store.js';
 import * as V from './views.js';
 import * as Cloud from './cloud.js';
-import { PACKS, RANKS, DUNGEON_PRESETS, RARITY, PLACES, PLACE_KINDS, TREKS, UNPLUG, MENU_IDEAS, MENU_DEFAULTS, EXPEDITION_PRESETS, RINGS, EXPLORE } from './data.js';
+import { PACKS, RANKS, DUNGEON_PRESETS, RARITY, PLACES, PLACE_KINDS, TREKS, UNPLUG, MENU_IDEAS, MENU_DEFAULTS, EXPEDITION_PRESETS, RINGS, EXPLORE, PEOPLE, REACH } from './data.js';
 import { toast, celebrate, floatText, burst, motes, esc } from './fx.js';
 import { play, buzz, unlockAudio, setSound } from './sound.js';
 import { hills, cloud, badge, item } from './art.js';
@@ -12,10 +12,12 @@ import { paintWaiting } from './places.js';
 import { mountMap } from './fogmap.js';
 import { nowPlace, placeStates } from './world.js';
 import { between, bearing, camp, setCamp, forgetCamp, locate, readGpx } from './route.js';
-import { plural } from './ui.js';
+import { mountHearth } from './hearth.js';
+import { social, shareText } from './social.js';
+import { plural, dur } from './ui.js';
 
 let s = null;
-const ui = { preset: '50', draft: null, exp: '30', expAct: '', bar: null, spent: 0, urge: null, spot: null, fresh: null, moves: 5 };
+const ui = { preset: '50', draft: null, exp: '30', expAct: '', bar: null, spent: 0, urge: null, spot: null, fresh: null, moves: 5, person: null, sheet: '', net: { mode: 'none' } };
 // Website with Google sign-in: 'boot' while checking, 'signin' for the sign-in screen
 let mode = 'game';
 let account = null;                    // the signed-in Google player
@@ -55,13 +57,16 @@ function render() {
   document.body.classList.remove('ob');
   const r = route();
   document.body.dataset.route = r;
+  ui.net = { ...friends.net, mode: !Cloud.enabled() ? 'none' : account ? 'on' : 'guest', google: V.googleBtn(authUi.busy) };
   $('hud').innerHTML = V.hud(s);
-  $('side').innerHTML = V.side(r, s);
-  $('tabs').innerHTML = V.tabs(r, s);
+  $('side').innerHTML = V.side(r, s, ui);
+  $('tabs').innerHTML = V.tabs(r, s, ui);
   $('main').innerHTML = V[r](s, ui);
   ui.just = null;
   globe();
   if (r === 'world') setTimeout(paintWaiting, 60);
+  const fire = $('hearth');
+  if (fire) mountHearth(fire, s.people.map(p => ({ id: p.id, drift: E.drift(p) })), { calm: still(), blaze: !!s.hang });
   const fog = $('fog');
   if (fog && s.onboarded) { mountMap(fog, s.spots, { fresh: ui.fresh, calm: still() }); ui.fresh = null; }
 }
@@ -120,10 +125,20 @@ function feedback(events, from) {
         toast({ title: e.best ? `Personal best: ${m.name.toLowerCase()}` : `${m.name} saved`, tone: e.best ? 'gold' : 'good', ic: e.best ? 'crown' : 'sprout', ms: e.best ? 4500 : 3200, lines: e.xp ? [...gains(e), ...(e.social ? ['SOC +1'] : [])] : [e.late ? 'Added to your log. Only today and yesterday earn XP.' : `In your log. ${EXPLORE.dailyMin} minutes a day earn XP: rest counts too.`] });
         break;
       }
-      case 'week-goal': play('level'); celebrate({ kind: 'week', kicker: 'Weekly goal reached', title: `${EXPLORE[e.goal]} min`, text: `${e.goal === 'active' ? 'You reached the amount of movement the WHO recommends for a week.' : 'Two hours in nature this week. People who reach that amount more often report good health.'} +${e.bonus + e.gold} Gold${e.xp ? `, +${e.xp} XP` : ''}.`, color: '#4FE0A0', bg: '#10302A', button: 'Continue', art: item(e.goal === 'active' ? 'shoe' : 'tree', 150) }); break;
+      case 'week-goal': play('level'); celebrate({ kind: 'week', kicker: 'Weekly goal reached', title: `${e.min} min`, text: `${e.goal === 'people' ? 'Two hours with the people in your life, phones away.' : e.goal === 'active' ? 'You reached the amount of movement the WHO recommends for a week.' : 'Two hours in nature this week. People who reach that amount more often report good health.'} +${e.bonus + e.gold} Gold${e.xp ? `, +${e.xp} XP` : ''}.`, color: '#4FE0A0', bg: '#10302A', button: 'Continue', art: item(e.goal === 'active' ? 'shoe' : 'tree', 150) }); break;
       case 'spot': { const x = E.spotOf(s, e.id); play(e.first ? 'loot' : 'quest'); buzz(); toast({ title: e.first ? `${x.name} is on your map` : `Back at ${x.name}`, tone: 'good', ic: 'pin', lines: gains(e), ms: 3500 }); break; }
       case 'side': play('loot'); buzz(); toast({ title: 'Side quest finished', tone: 'rare', ic: 'compass', lines: gains({ ...e, gold: e.gold + e.bonus }), ms: 3500 }); break;
       case 'side-swap': toast({ title: 'Side quest swapped', tone: 'sys', ic: 'swap', ms: 1800 }); break;
+      case 'person': toast({ title: `${E.personOf(s, e.id)?.name} is in your circle`, tone: 'good', ic: 'people' }); break;
+      case 'reach': { const p = E.personOf(s, e.id), r = REACH.find(x => x.id === e.how); play('quest'); buzz(); toast({ title: `${r.did}${e.how === 'met' ? '' : e.how === 'talked' ? ' with' : ' to'} ${p?.name}`, tone: 'good', ic: 'people', lines: gains(e) }); break; }
+      case 'hang-start': play('start'); toast({ title: 'Phones away', tone: 'good', ic: 'flame', lines: ['Put this one in the middle too.'], ms: 3500 }); break;
+      case 'hang-short': toast({ title: 'Hangout ended', tone: 'sys', ic: 'flame', lines: [`Hangouts count from ${PEOPLE.hangMinMin} minutes.`] }); break;
+      case 'hang': play('bell'); celebrate({ kind: 'hang', kicker: 'Time well spent', title: dur(e.min), text: `With ${e.who}. ${gains(e).join(', ') || 'You reached the daily XP limit, but the evening was still yours'}.${e.report === 'away' ? '' : ' Thanks for being honest about the phones.'}`, color: '#F2955A', bg: '#3A1E10', button: 'Continue', art: item('camp', 120) }); break;
+      case 'five-start': play('start'); toast({ title: 'Five days of connection', tone: 'rare', ic: 'heart', lines: ['One small act a day.'], ms: 3000 }); break;
+      case 'act': play('quest'); buzz(); toast({ title: `Day ${e.n} of 5`, tone: 'good', ic: 'heart', lines: gains(e) }); break;
+      case 'five-done': play('level'); celebrate({ kind: 'challenge', kicker: 'Five days of connection', title: 'Finished', text: `Five small acts, and at least one person had a better day because of each. ${gains({ ...e, gold: (e.gold || 0) + e.bonus }).join(', ')}.`, color: '#B79AF0', bg: '#1E1830', button: 'Continue', art: item('VIT', 120) }); break;
+      case 'cheer': play('quest'); buzz(); toast({ title: 'Cheer sent', tone: 'good', ic: 'heart', lines: gains(e) }); break;
+      case 'team-won': play('level'); celebrate({ kind: 'trek', kicker: 'Team quest finished', title: E.teamQuestOf(e.quest).name, text: `You did it together. ${gains({ ...e, gold: (e.gold || 0) + e.bonus }).join(', ')}.`, color: '#E8B84A', bg: '#2A2010', button: 'Continue', art: item(E.teamQuestOf(e.quest).art, 120) }); break;
       case 'live-start': play('start'); toast({ title: `${E.moveOf(e.kind).name} started`, tone: 'good', ic: 'play', lines: ['Put the phone away and go.'] }); break;
       case 'removed': toast({ title: 'Removed', tone: 'sys', ic: 'trash', ms: 1800 }); break;
       case 'quest': {
@@ -205,7 +220,7 @@ function openSheet(html, onOpen) {
   first?.focus();
   onOpen?.(root);
 }
-function closeSheet() { $('sheet-root').innerHTML = ''; ui.draft = null; clearInterval(ui.urge?.timer); ui.urge = null; }
+function closeSheet() { $('sheet-root').innerHTML = ''; ui.draft = null; ui.sheet = ''; clearInterval(ui.urge?.timer); ui.urge = null; }
 const redrawSheet = html => { const el = document.querySelector('#sheet-root .sheet'), y = el.scrollTop; el.innerHTML = html; el.scrollTop = y; };
 
 // ---------- "I want to scroll" ----------
@@ -230,8 +245,12 @@ function drawUrge() {
 }
 const urgeStep = o => { Object.assign(ui.urge, o); drawUrge(); };
 
+// ---------- friends ----------
+const friends = social({ s: () => (mode === 'game' ? s : null), uid: () => account?.uid || null, ui, commit, render: () => { if (mode === 'game') render(); }, openSheet, redrawSheet, closeSheet });
+
 // ---------- actions ----------
 const ACTIONS = {
+  ...friends.actions,
   done: (el) => { ui.just = el.dataset.id; commit(E.complete(s, el.dataset.id, 'full'), el); },
   min: (el) => { ui.just = el.dataset.id; commit(E.complete(s, el.dataset.id, 'min'), el.closest('.quest')?.querySelector('.check') || el); },
   undo: (el) => commit(E.undo(s, el.dataset.id)),
@@ -339,6 +358,35 @@ const ACTIONS = {
     commit(E.doSide(s, el.dataset.id, note));
     if (spot) openSpot({ note: note.trim().slice(0, 140) });
   },
+  // people
+  person: (el) => { ui.person = el.dataset.id; render(); document.querySelector(`.hpin[data-id="${el.dataset.id}"]`)?.focus({ preventScroll: true }); },
+  'person-new': () => { ui.draft = V.newPerson(s); openSheet(V.personSheet(ui.draft)); },
+  'person-edit': (el) => { const p = E.personOf(s, el.dataset.id); if (p) { ui.draft = { ...p }; openSheet(V.personSheet(ui.draft)); } },
+  'person-del': (el) => {
+    if (!el.dataset.sure) { el.dataset.sure = '1'; el.lastChild.textContent = 'Tap again to remove them'; return; }
+    closeSheet(); commit(E.removePerson(s, el.dataset.id));
+  },
+  ps: (el) => {
+    const f = document.querySelector('[data-form="person"]'), d = ui.draft, { group, id } = el.dataset;
+    Object.assign(d, { name: f.name.value, note: f.note.value, [group]: group === 'cloth' || group === 'every' ? +id : id });
+    redrawSheet(V.personSheet(d));
+    document.querySelector(`#sheet-root [data-group="${group}"][data-id="${id}"]`)?.focus();
+  },
+  reach: (el) => { ui.person = el.dataset.id; commit(E.logReach(s, el.dataset.id, el.dataset.how), el); },
+  'reach-undo': (el) => commit(E.undoReach(s, el.dataset.id)),
+  write: (el) => { const p = E.personOf(s, el.dataset.id), i = Math.floor(Math.random() * 10); if (p) { ui.draft = { id: p.id, i, text: V.opener(i) }; openSheet(V.writeSheet(p, ui.draft)); } },
+  'wr-next': () => { const d = ui.draft; d.i++; d.text = V.opener(d.i); $('wr-text').value = d.text; },
+  'wr-send': () => { const t = $('wr-text').value.trim(); if (t) { ui.person = ui.draft.id; closeSheet(); shareText(t, 'Message copied', 'Tap "Wrote" once it is sent'); } },
+  'wr-copy': () => { const t = $('wr-text').value.trim(); if (t) { ui.person = ui.draft.id; closeSheet(); navigator.clipboard.writeText(t).then(() => toast({ title: 'Message copied', tone: 'good', ic: 'copy', lines: ['Tap "Wrote" once it is sent.'] }), () => toast({ title: "This browser doesn't allow copying here.", tone: 'warn', ic: 'x' })); } },
+  'hang-new': () => { ui.draft = V.newHang(); openSheet(V.hangSheet(s, ui.draft)); },
+  hg: (el) => { const d = ui.draft, id = el.dataset.id; d.ids = d.ids.includes(id) ? d.ids.filter(x => x !== id) : [...d.ids, id]; redrawSheet(V.hangSheet(s, d)); document.querySelector(`#sheet-root [data-act="hg"][data-id="${id}"]`)?.focus(); },
+  'hg-n': (el) => { const d = ui.draft; d.others = Math.max(0, Math.min(30, d.others + +el.dataset.id)); redrawSheet(V.hangSheet(s, d)); document.querySelector(`#sheet-root [data-act="hg-n"][data-id="${el.dataset.id}"]`)?.focus(); },
+  'hg-q': () => { ui.draft.q++; redrawSheet(V.hangSheet(s, ui.draft)); document.querySelector('#sheet-root [data-act="hg-q"]')?.focus(); },
+  'hang-go': () => { const d = ui.draft; closeSheet(); if (route() !== 'people') location.hash = 'people'; commit(E.hangStart(s, d)); window.scrollTo(0, 0); },
+  'hang-end': () => openSheet(V.hangEndSheet(s)),
+  'hang-drop': () => { const min = E.hangMinutes(s); closeSheet(); E.hangDrop(s); commit([{ type: 'hang-short', min }]); },
+  'five-start': () => commit(E.fiveStart(s)),
+  act: (el) => commit(E.doAct(s, el.dataset.id), el),
   // unplug
   urge: () => openUrge(),
   'urge-need': (el) => urgeStep({ step: 'menu', need: el.dataset.id, skip: 0 }),
@@ -419,7 +467,9 @@ const ACTIONS = {
     try {
       const data = JSON.parse($('bk-in').value);
       if (!data || typeof data !== 'object' || !('xp' in data)) throw new Error('bad');
+      const { share } = s; // friends belong to the account you are signed in to, not to the backup
       s = Store.migrate(data);
+      s.share = share;
       Store.pushAll(s);
       closeSheet();
       commit();
@@ -432,6 +482,7 @@ const ACTIONS = {
   },
   'reset-go': () => {
     if ($('rs-in').value.trim() !== 'RESET') return toast({ title: 'Type RESET to confirm', tone: 'warn', ic: 'x' });
+    friends.forget(); friends.reset();
     s = E.newState();
     ob = freshOb();
     Store.pushAll(s);
@@ -519,6 +570,22 @@ async function openGpx(file) {
 }
 
 const FORMS = {
+  ...friends.forms,
+  person: (f) => {
+    const d = { ...ui.draft, name: f.name.value, note: f.note.value }, had = s.people.length;
+    const ev = d.id ? E.editPerson(s, d.id, d) : E.addPerson(s, d);
+    if (ev[0]?.type === 'error') return feedback(ev);
+    ui.person = d.id || s.people[had].id;
+    closeSheet();
+    if (route() !== 'people') location.hash = 'people';
+    commit(ev);
+  },
+  hang: (f) => {
+    const pair = s.hang?.plan, o = { report: f.report.value, min: Math.round(+f.min.value) || 0, note: f.note.value };
+    closeSheet();
+    commit(E.hangFinish(s, o));
+    if (pair) friends.clearPlan(pair);
+  },
   move: (f) => {
     const d = readMove(f), t = E.today();
     if (!d.min) { toast({ title: 'How many minutes was it?', tone: 'warn', ic: 'x' }); return $('mv-m')?.focus(); }
@@ -623,14 +690,24 @@ function wire() {
   });
   // Hovering a column reads it out, like a tooltip
   document.addEventListener('pointerover', e => { const c = e.pointerType === 'mouse' && e.target.closest('.chart .col'); if (c && ui.bar !== c.dataset.id) ACTIONS.bar(c); });
-  addEventListener('hashchange', () => { if (mode === 'game' && s?.onboarded) { shortcut(); render(); $('main').focus({ preventScroll: true }); window.scrollTo(0, 0); } });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(true); });
+  addEventListener('hashchange', () => { if (mode === 'game' && s?.onboarded) { shortcut(); render(); if (route() === 'people') friends.refresh(); $('main').focus({ preventScroll: true }); window.scrollTo(0, 0); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; tick(true); if (route() === 'people') friends.refresh(); });
 }
 
 // Home-screen shortcuts: straight to the pause, or straight to the log
 function shortcut() {
   if (location.hash === '#urge') { history.replaceState(null, '', '#unplug'); openUrge(); }
   if (location.hash === '#log') { history.replaceState(null, '', '#explore'); openMove({}); }
+  if (invite()) friends.refresh(true);
+}
+// An invite link (#join-CODE) waits here until the player is signed in and ready to answer
+function invite() {
+  const m = /^#join-([\w-]{8,9})$/i.exec(location.hash);
+  if (!m) return false;
+  history.replaceState(null, '', '#people');
+  if (Cloud.enabled()) friends.invited(m[1]);
+  else toast({ title: 'Friends are not switched on here', tone: 'sys', ic: 'people', lines: ['Open the link on the website your friend uses.'], ms: 5000 });
+  return true;
 }
 
 let lastDay = null;
@@ -649,6 +726,7 @@ function tick(force) {
     if (el && left > 0) el.textContent = V.clock(left);
     else if (left <= 0 && !s.expedition.rung) { s.expedition.rung = true; play('bell'); commit([]); }
   }
+  if (s.hang) { const el = $('hang-time'); if (el) el.textContent = V.clock(E.hangMs(s)); }
   if (s.live && !s.live.paused) { const el = $('live-time'); if (el) el.textContent = V.clock(E.liveMs(s)); }
   if (s.dungeon) {
     const ev = E.dungeonTick(s);
@@ -671,6 +749,7 @@ function updateGate() {
 // ---------- boot ----------
 function start(hot = {}) {
   window.claude?.hot?.snapshot?.(() => ({ state: s }));
+  invite();
   setSky();
   buildScene();
   wire();
@@ -706,6 +785,7 @@ function enterGame(state) {
     render();
     setTimeout(() => feedback(ev), 400);
     shortcut();
+    friends.refresh();
   } else render();
 }
 
@@ -713,6 +793,7 @@ function enterGame(state) {
 async function onAccount(user, again = false) {
   const before = account?.uid || null;
   account = user;
+  if (before !== (user?.uid || null)) friends.reset();
   if (!user) {
     Store.useRemote(null);
     Store.scope(null);
@@ -775,6 +856,7 @@ async function syncRemote() {
     render();
     toast({ title: 'Progress synced', tone: 'sys', lines: ['Loaded your latest save from your account.'] });
     feedback(ev);
+    friends.refresh();
   } else if ((s.updatedAt || 0) > (remote.updatedAt || 0)) {
     Store.pushAll(s);
   }

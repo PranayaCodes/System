@@ -351,10 +351,10 @@ export const PLACES = [
     trial: [T('dungeon', 75), T('reviews', 2), T('spots', 1)] },
   { id: 'camelot', name: 'Camelot', where: 'Britain, place unknown', lat: 51.6, lon: -3.0, level: 6, kind: 'story',
     fact: 'The court of King Arthur. A French poet first named it in the 1100s, and nobody knows if it ever stood.',
-    trial: [T('stat:SOC', 2), T('cleared', 2), T('bounties', 2)] },
+    trial: [T('hang', 30), T('cleared', 2), T('reach', 2)] },
   { id: 'rome', name: 'Rome at its height', where: 'AD 117', lat: 41.89, lon: 12.49, level: 7, kind: 'lost',
     fact: 'Under Emperor Trajan the empire reached its largest size, from Britain to Mesopotamia. The Colosseum held around 50,000 people.',
-    trial: [T('quests', 15), T('streak', 3), T('bounties', 3)] },
+    trial: [T('quests', 15), T('streak', 3), T('reach', 3)] },
   { id: 'pompeii', name: 'Pompeii', where: 'Italy, AD 79', lat: 40.75, lon: 14.49, level: 8, kind: 'lost',
     fact: 'Mount Vesuvius buried the city in ash. Streets, wall paintings and even loaves of bread survived underneath.',
     trial: [T('urges', 4), T('quests', 15), T('reviews', 3)] },
@@ -378,7 +378,7 @@ export const PLACES = [
     trial: [T('urges', 8), T('nature', 90), T('bounties', 6)] },
   { id: 'taj', name: 'Taj Mahal', where: 'India', lat: 27.18, lon: 78.04, level: 20, kind: 'wonder',
     fact: 'Shah Jahan built it in memory of his wife, Mumtaz Mahal. Work began around 1632 and took some 20 years.',
-    trial: [T('stat:SOC', 10), T('streak', 7), T('reviews', 6)] },
+    trial: [T('hang', 120), T('streak', 7), T('reviews', 6)] },
   { id: 'lanka', name: 'The golden city of Lanka', where: 'Sri Lanka', lat: 7.3, lon: 80.6, level: 21, kind: 'story',
     fact: 'In the Ramayana, Lanka was the golden fortress of King Ravana, reached by a bridge built across the sea.',
     trial: [T('sides', 3), T('bounties', 7), T('quests', 40)] },
@@ -387,7 +387,7 @@ export const PLACES = [
     trial: [T('offline', 240), T('urges', 10), T('quests', 45)] },
   { id: 'babel', name: 'Tower of Babel', where: 'Babylon, Iraq', lat: 32.9, lon: 43.6, level: 23, kind: 'story',
     fact: 'Genesis tells of a tower meant to reach heaven. It may recall Etemenanki, a great stepped tower that stood in Babylon.',
-    trial: [T('quests', 45), T('dungeon', 240), T('reviews', 7)] },
+    trial: [T('quests', 45), T('dungeon', 240), T('reach', 8)] },
   { id: 'babylon', name: 'Hanging Gardens of Babylon', where: 'Iraq', lat: 32.54, lon: 44.42, level: 24, kind: 'story',
     fact: 'Ancient writers described green terraces rising like a hill. No ruins have been found, and some think they stood in Nineveh.',
     trial: [T('bounties', 10), T('nature', 120), T('cleared', 8)] },
@@ -396,7 +396,7 @@ export const PLACES = [
     trial: [T('stat:SPR', 15), T('spots', 4), T('urges', 12)] },
   { id: 'ararat', name: 'Noah\'s Ark on Ararat', where: 'After the Great Flood', lat: 39.7, lon: 44.3, level: 26, kind: 'story',
     fact: 'In Genesis, the Ark came to rest on the mountains of Ararat. Stories of a great flood were also told in Mesopotamia and in India.',
-    trial: [T('streak', 10), T('offline', 300), T('stat:SOC', 12)] },
+    trial: [T('streak', 10), T('offline', 300), T('hang', 180)] },
   { id: 'wall', name: 'Great Wall of China', where: 'China', lat: 40.43, lon: 116.57, level: 28, kind: 'wonder',
     fact: 'Built and rebuilt over some 2,000 years. All its known sections together measure about 21,000 km.',
     trial: [T('quests', 60), T('dungeon', 400), T('active', 300)] },
@@ -426,7 +426,7 @@ export const PLACES = [
     trial: [T('active', 600), T('cleared', 20), T('offline', 700)] },
   { id: 'aztlan', name: 'Aztlán', where: 'Mexico, place unknown', lat: 22.4, lon: -105.4, level: 47, kind: 'story',
     fact: 'The Mexica told of an island home they left long before they founded their great capital. Nobody knows where it was.',
-    trial: [T('stat:SOC', 30), T('quests', 100), T('streak', 18)] },
+    trial: [T('acts', 5), T('quests', 100), T('streak', 18)] },
   { id: 'chichen', name: 'Chichén Itzá', where: 'Mexico', lat: 20.68, lon: -88.57, level: 48, kind: 'wonder',
     fact: 'Around each equinox, light and shadow form a serpent that seems to slide down the steps of El Castillo.',
     trial: [T('streak', 21), T('reviews', 18), T('urges', 30)] },
@@ -463,6 +463,9 @@ export const TASK_TEXT = {
   nature: n => `Spend ${n} minutes in nature`,
   spots: n => `Add ${n} new place${n === 1 ? '' : 's'} to your own map`,
   sides: n => `Finish ${n} side quests`,
+  hang: n => `Spend ${n} phone-free minutes with people`,
+  reach: n => `Get in touch with your circle ${n} times`,
+  acts: n => `Do ${n} acts of connection`,
 };
 
 // Weekly treks: real routes, one a week in turn. The distance is set from your
@@ -593,4 +596,129 @@ TITLES.push(
   { id: 'far-horizon', name: 'Far Horizon', about: 'Found a place more than 100 km from camp' },
   { id: 'marathoner', name: 'Marathon Legs', about: 'Moved 42.2 km under your own power' },
   { id: 'side-quester', name: 'Side Quester', about: 'Finished 10 side quests' },
+);
+
+// ---------- People: your circle, hangouts, the 5 days and friends ----------
+// The research is in docs/real-life-research.md, sections 4 and 9.
+export const PEOPLE = {
+  max: 15,            // a small circle on purpose: about as many close friends as people keep up with
+  week: 120,          // phone-free minutes with people a week (our own number)
+  reachDaily: 3,      // people a day that earn XP
+  hangXp: 1.2,        // XP for each phone-free minute together
+  hangMinMin: 10,     // shortest hangout that counts
+  hangDaily: 180,     // minutes a day that earn XP
+  hangMax: 480,       // a clock left running stops counting here
+  actXp: 15, fiveXp: 50, fiveGold: 80,
+  cheerXp: 2, cheerDaily: 3,
+  friends: 15,
+  teamXp: 40, teamGold: 60, teamWeekly: 3,
+};
+// Ways to be in touch, from the lightest to the best
+export const REACH = [
+  { id: 'wrote', name: 'Wrote', did: 'You wrote', xp: 5 },
+  { id: 'talked', name: 'Talked', did: 'You talked', xp: 10 },
+  { id: 'met', name: 'Met', did: 'You met', xp: 15 },
+];
+export const RHYTHMS = [
+  { days: 7, name: 'Every week' },
+  { days: 14, name: 'Every two weeks' },
+  { days: 30, name: 'Every month' },
+  { days: 90, name: 'Every few months' },
+];
+export const LAST_SEEN = [
+  { id: 'now', name: 'This week', ago: 3 },
+  { id: 'month', name: 'This month', ago: 18 },
+  { id: 'long', name: 'Longer ago', ago: 75 },
+];
+// Banners: cloth, dark cloth, trim
+export const CLOTHS = [
+  ['#8E2F2A', '#6A201E', '#E0B45A'], ['#1F5C66', '#154048', '#D8C594'], ['#3B5A2C', '#29411F', '#E0B45A'], ['#3E3A78', '#2A2756', '#C9D0D8'],
+  ['#9A6420', '#714714', '#F6ECD2'], ['#6A2F5E', '#4A2042', '#E0B45A'], ['#34465A', '#233141', '#F2955A'], ['#54412E', '#3A2C1F', '#8FD16F'],
+];
+export const EMBLEMS = [
+  ['SOC', 'Campfire'], ['cup', 'Cup'], ['note', 'Music'], ['ball', 'Football'], ['bike', 'Bike'], ['peak', 'Mountain'], ['wave', 'Wave'], ['tree', 'Tree'],
+  ['INT', 'Scroll'], ['VIT', 'Heart'], ['FOC', 'Torch'], ['STR', 'Weight'], ['house', 'House'], ['temple', 'Temple'], ['shoe', 'Shoe'], ['SPR', 'Leaf'],
+];
+// First lines for a message, sent from the player's own messaging app
+export const OPENERS = [
+  'I thought of you today. How have you been?',
+  'Are you free this week? I would love to catch up in person.',
+  'Something reminded me of you and made me smile. How is life?',
+  'Want to go for a walk soon? Phones in our pockets, just talking.',
+  'I never said it properly: thank you for being there for me.',
+  'How did the thing you told me about last time go?',
+  'It has been too long. Tea or coffee, my treat?',
+  'I am cooking this weekend. Come over?',
+  'I could use your advice on something. Do you have ten minutes for a call?',
+  'What is something good that happened to you lately?',
+];
+// One question to take along to a hangout
+export const QUESTIONS = [
+  'What did you love doing when you were ten?',
+  'Which day of your life would you happily live again?',
+  'Who taught you something you still use?',
+  'What are you looking forward to right now?',
+  'Which meal takes you straight back home?',
+  'What have you changed your mind about in the last few years?',
+  'If we could leave tomorrow, where would we go first?',
+  'What is a small thing that made this week better?',
+  'What are you proud of that nobody asks about?',
+  'What would you do with one free day and no phone?',
+  'Which story does your family tell about you?',
+  'What is something you want to learn before you turn old?',
+  'Which song do you know every word of?',
+  'What scared you once and does not any more?',
+  'What makes you feel at home somewhere?',
+  'What was the best advice you ever ignored?',
+  'Who do you miss, and what would you tell them?',
+  'What do you think I am good at?',
+  'Which place changed how you see things?',
+  'What would you like us to still be doing in ten years?',
+];
+export const HANG_REPORTS = [
+  { id: 'away', name: 'The phones stayed away', share: 1 },
+  { id: 'few', name: 'They came out once or twice', share: 0.7 },
+  { id: 'lot', name: 'They were out a lot', share: 0.3 },
+];
+// Five days, one small act a day: thank, offer, or ask
+export const ACT_KINDS = [{ id: 'thank', name: 'Say thank you' }, { id: 'offer', name: 'Offer support' }, { id: 'ask', name: 'Ask for help' }];
+export const ACTS = [
+  { id: 'a-thank-old', kind: 'thank', name: 'Thank someone for something they did long ago' },
+  { id: 'a-thank-daily', kind: 'thank', name: 'Thank someone whose work you usually walk past' },
+  { id: 'a-thank-note', kind: 'thank', name: 'Write a short thank-you by hand and give it to someone' },
+  { id: 'a-thank-family', kind: 'thank', name: 'Tell someone at home one thing you value about them' },
+  { id: 'a-thank-teach', kind: 'thank', name: 'Tell a teacher or mentor what stayed with you' },
+  { id: 'a-offer-listen', kind: 'offer', name: 'Ask someone how they really are, then just listen' },
+  { id: 'a-offer-hand', kind: 'offer', name: 'Help someone with a task they have been putting off' },
+  { id: 'a-offer-check', kind: 'offer', name: 'Check in on someone who is going through a lot' },
+  { id: 'a-offer-share', kind: 'offer', name: 'Share your notes, a tool or a skill with someone' },
+  { id: 'a-offer-food', kind: 'offer', name: 'Bring someone something to eat or drink' },
+  { id: 'a-ask-advice', kind: 'ask', name: 'Ask someone for advice on something you are deciding' },
+  { id: 'a-ask-show', kind: 'ask', name: 'Ask someone to show you something they are good at' },
+  { id: 'a-ask-hand', kind: 'ask', name: 'Ask for a hand instead of struggling alone' },
+  { id: 'a-ask-join', kind: 'ask', name: 'Ask someone to join you for a walk or a meal' },
+  { id: 'a-ask-story', kind: 'ask', name: 'Ask an older person about a time in their life' },
+];
+// ---------- Friends (website, after sign-in) ----------
+export const CHEERS = [
+  { id: 'strong', name: 'Strong work', ic: 'STR' },
+  { id: 'proud', name: 'Proud of you', ic: 'VIT' },
+  { id: 'keep', name: 'Keep going', ic: 'flame' },
+  { id: 'meet', name: "Let's meet soon", ic: 'SOC' },
+];
+// Shared goals for one week. Both players' own numbers add up.
+export const TEAM_QUESTS = [
+  { id: 'active', name: '300 active minutes', goal: 300, unit: 'min', art: 'shoe', about: 'Walks, runs, rides, sport' },
+  { id: 'nature', name: '4 hours in nature', goal: 240, unit: 'min', art: 'tree', about: 'Parks, forests, rivers, hills' },
+  { id: 'people', name: '4 hours with people, phones away', goal: 240, unit: 'min', art: 'SOC', about: 'Any hangouts, together or apart' },
+  { id: 'quests', name: '40 quests', goal: 40, unit: 'quests', art: 'INT', about: 'Your daily quests, added up' },
+];
+export const PLAN_IDEAS = ['Go for a walk', 'Tea or coffee', 'Eat together', 'Play a sport', 'Explore somewhere new', 'Study together'];
+
+TITLES.push(
+  { id: 'fire-keeper', name: 'Keeper of the Fire', about: 'Finished your first phone-free hangout' },
+  { id: 'good-company', name: 'Good Company', about: 'Spent 10 phone-free hours with people' },
+  { id: 'connector', name: 'Connector', about: 'Finished the 5 days of connection' },
+  { id: 'full-circle', name: 'Full Circle', about: 'Kept up with a circle of 5 or more people' },
+  { id: 'side-by-side', name: 'Side by Side', about: 'Finished a team quest with a friend' },
 );

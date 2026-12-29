@@ -1,7 +1,7 @@
 {
   "name": "The System",
   "short_name": "System",
-  "description": "Turn your real habits into quests, spend less time scrolling, move more, explore where you live, and travel the world as you level up.",
+  "description": "Turn your real habits into quests, spend less time scrolling, move more, explore where you live, see your people, and travel the world as you level up.",
   "start_url": "./#today",
   "scope": "./",
   "display": "standalone",

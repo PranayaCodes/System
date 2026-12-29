@@ -1,6 +1,6 @@
 // Small pixel art drawn as SVG rectangles: items, icons, rank crests, the stat
 // chart and the jungle behind the page. The places live in places.js.
-import { STATS, RANKS } from './data.js';
+import { STATS, RANKS, CLOTHS } from './data.js';
 
 export const K = '#2A1D12';
 export const STAT_COLOR = { STR: '#5E6470', VIT: '#D9423A', INT: '#C9A56A', FOC: '#FF8A2A', SPR: '#3FA34D', SOC: '#E8743B', DIS: '#E0A81E' };
@@ -135,6 +135,9 @@ const TABS = {
   explore: { w: 12, h: 10, pal: { p: '#E9D7AC', P: '#C9A96C', g: '#5E9A4C', b: '#3F9CB8', r: '#E0523F', w: '#FFF6D0' }, rows: [
     '......KKK...', '.....KrrrK..', 'KKKKKKrwrKKK', 'KpppPKrrrKpK', 'KpgpPpKrKPpK',
     'KggpPppKpPgK', 'KppbPpbpbPgK', 'KpbpPbppbPpK', 'KpppPppppPpK', 'KKKKKKKKKKKK'] },
+  people: { w: 12, h: 12, pal: { r: '#C24A3E', R: '#F0C46A', b: '#2F8A98', B: '#DFEAF0', w: '#A0774A' }, rows: [
+    'KKKKKK......', 'KrrrrK......', 'KrRRrKKKKKK.', 'KrRRrKbbbbK.', 'KrrrrKbBBbK.', 'KrrrrKbBBbK.',
+    'KrKKrKbbbbK.', 'KKwwKKbbbbK.', '..wwKKbKKbK.', '..ww.KKwwKK.', '..ww...ww...', '..ww...ww...'] },
   shop: { w: 12, h: 10, pal: ITEMS.chest.pal, rows: ITEMS.chest.rows },
   review: { w: 10, h: 10, pal: { m: '#FFE08A', y: '#FFF6D0' }, rows: [
     '..KKKK....', '.KmmmmK...', 'KmmmKK....', 'KmmK...y..', 'KmmK..yyy.',
@@ -180,9 +183,25 @@ const P = {
   file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M12 18v-7M9 13l3-3 3 3"/>',
   swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
   compass: '<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM15 9l-2 4-4 2 2-4z"/>',
+  people: '<path d="M6 4h5v5H6zM3 20v-7h11v7M16 7h4v4h-4zM18 14h3v6"/>',
+  share: '<path d="M12 15V4M8 8l4-4 4 4M5 12v8h14v-8"/>',
+  calendar: '<path d="M4 6h16v15H4zM4 11h16M8 3v4M16 3v4"/>',
+  refresh: '<path d="M19 8a8 8 0 1 0 1 7M20 3v6h-6"/>',
+  heart: '<path d="M12 20l-8-8V7l3-3h2l3 3 3-3h2l3 3v5z"/>',
+  chat: '<path d="M4 4h16v12H10l-5 4v-4H4z"/>',
 };
 export function icon(name, cls = '') {
   return `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" stroke-linejoin="miter">${P[name] || ''}</svg>`;
+}
+
+// ---------- a person's banner: cloth, trim and an emblem ----------
+const BANNER = [
+  '.KKKKKKKKKKKKKKKK.', 'KWWWWWWWWWWWWWWWWK', '.KKKKKKKKKKKKKKKK.', ...Array(13).fill('.KTcccccccccddTTK.'.replace('ddTT', 'dddT')),
+  '.KTcccccKKccdddTK.', '.KTccccKwwKccddTK.', '.KTcccK.ww.KcddTK.', '.KTTTK..ww..KTTTK.', '.KKKK...ww...KKKK.', ...Array(4).fill('........ww........'),
+];
+export function banner(cloth, emblem, size = 36) {
+  const [c, d, T] = CLOTHS[cloth] || CLOTHS[0], g = ITEMS[emblem] || ITEMS.SOC;
+  return `<span class="bnr" style="width:${size}px;height:${Math.round(size * 25 / 18)}px">${svg(18, 25, px(BANNER, { c, d, T, W: '#A0774A', w: '#6B4A2C' }) + px(g.rows, g.pal, Math.round((18 - g.w) / 2), 3 + Math.round((13 - g.h) / 2)))}</span>`;
 }
 
 // ---------- rank crest ----------
@@ -289,5 +308,6 @@ export function checkSprites() {
   chk('crest', CREST);
   Object.entries(ITEMS).forEach(([k, v]) => { chk(k, v.rows); if (v.rows.length !== v.h || v.rows[0].length !== v.w) bad.push(`${k} size ${v.rows[0].length}x${v.rows.length} vs ${v.w}x${v.h}`); });
   Object.entries(TABS).forEach(([k, v]) => { if (v.rows) chk('tab ' + k, v.rows); });
+  chk('banner', BANNER);
   return bad;
 }

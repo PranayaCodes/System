@@ -127,7 +127,7 @@ purpose. [UX Magazine](https://uxmag.com/articles/gamification-or-manipulation-u
 6. **Movement, nature and novelty get first-class quests:** weekly 150 minutes of
    movement (WHO guideline), 120 minutes of nature, and new places, all
    self-logged, with location optional and private.
-7. **People over points.** Friends exchange kudos and fight raids together. No
+7. **People over points.** Friends send cheers and share a weekly goal. No
    public likes or follower counts, no comparison feed. Phone-free hangouts are the
    most valuable quest in the game.
 8. **Kind mechanics:** streak shields, rest days, a soft daily XP cap, no shame.
@@ -170,3 +170,46 @@ Choices we made on purpose:
   log at any time, without XP.
 - **Safety.** Side quests tell you to go by daylight, tell someone where you are, and
   skip anything that feels unsafe.
+
+## 9. What the People screen is built on
+
+- **Reaching out lands better than we think.** Across a series of experiments with
+  more than 5,900 people, those who reached out underestimated how much the other
+  person appreciated it, most of all when it was a surprise
+  ([PubMed](https://pubmed.ncbi.nlm.nih.gov/35816566/),
+  [APA](https://www.apa.org/news/press/releases/2022/07/friends-enjoy-being-reached)).
+  That is why every person has a "Help me write" button.
+- **Friendship takes hours.** One study estimated about 50 hours together to become
+  casual friends, 90 to become friends, and more than 200 to become close friends
+  ([University of Kansas](https://news.ku.edu/2018/03/06/study-reveals-number-hours-it-takes-make-friend)).
+  So the app counts minutes together, not messages.
+- **A circle of 15.** Dunbar's layers put about 5 people in the closest group and
+  about 15 in the next one, contacted at least monthly or so. These are averages with
+  real criticism, so 15 is a friendly limit here and not a law
+  ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC11918532/)).
+- **Phones off the table.** Friends and families who kept phones on the table during
+  a meal felt more distracted and enjoyed it less (Dwyer, Kushlev & Dunn 2018, see
+  section 4). The goal of 120 phone-free minutes a week is *our own number*.
+- **Five days, one act a day.** This follows the 5-for-5 Connection Challenge
+  (section 4). Missing a day does not reset it: that is our choice.
+- **Cheers.** In a study of five Dutch running clubs, people who got more kudos
+  tended to run more, but this was observational
+  ([Voxweb](https://www.voxweb.nl/en/what-kudos-can-do-for-your-motivation-and-sports-pleasure)).
+  Running with others is linked to keeping it up
+  ([Franken, Bekhuis & Tolsma 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC8966768)).
+- **Working together, not against each other.** In the STEP UP trial with 602 adults,
+  support added about 689 steps a day and collaboration about 637. Competition did
+  best and was the only version still ahead of the control group afterwards
+  ([PubMed](https://pubmed.ncbi.nlm.nih.gov/31498375/)). We still chose team quests
+  over rankings, because this app exists to take comparison out of your day, and we
+  accept that rankings might have moved people more.
+
+Choices we made on purpose:
+
+- **Four set cheers instead of chat.** Conversations belong in real life or in the
+  app you already use. It also leaves no room for unkind messages.
+- **Nobody is shamed.** A person you have not seen in months stands further from the
+  fire. They never disappear, and the app never says you failed them.
+- **No contact lists.** The app never asks for your phone book. You type the names.
+- **Small rewards.** Only three people a day earn XP, and a cheer earns 2 XP, so there
+  is nothing to gain from messaging people for points.

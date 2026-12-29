@@ -1,10 +1,11 @@
 // Offline support: cache the app shell, serve it when there is no network.
-const CACHE = 'the-system-v7';
+const CACHE = 'the-system-v8';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/fonts.css', 'css/frames.css',
   'js/app.js', 'js/art.js', 'js/data.js', 'js/engine.js', 'js/fx.js', 'js/sound.js', 'js/store.js', 'js/views.js',
   'js/globe.js', 'js/explore.js', 'js/fogmap.js', 'js/route.js', 'js/chart.js',
+  'js/people.js', 'js/hearth.js', 'js/friends.js', 'js/social.js',
   'js/land.js', 'js/paint.js', 'js/places.js', 'js/ui.js', 'js/unplug.js', 'js/world.js',
   'js/cloud.js', 'js/firebase-config.js', 'js/vendor/firebase.js',
   'fonts/jersey10.woff2',

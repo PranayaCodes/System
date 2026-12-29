@@ -5,6 +5,7 @@ import {
   UNPLUG, MENU_CATS, MENU_IDEAS, MENU_DEFAULTS, BOUNTIES, BOUNTY_GROUPS, EXP_REPORTS, CHALLENGE_LENGTHS, CHALLENGE_REWARD,
   CHALLENGE_TIPS, CHALLENGE_TIP_LATE, CHEST, PLACES, PLACE_REWARD, TREKS, TREK,
   EXPLORE, EFFORTS, MOVES, SPOT_KINDS, RINGS, SIDES, SIDE_GROUPS,
+  PEOPLE, REACH, RHYTHMS, LAST_SEEN, CLOTHS, EMBLEMS, HANG_REPORTS, ACTS, ACT_KINDS, TEAM_QUESTS,
 } from './data.js';
 
 // ---------- dates (always local time, never UTC) ----------
@@ -61,7 +62,19 @@ export function newState() {
     journal: [],
     sideCount: 0,
     live: null,
-    goals: { week: null, active: false, nature: false, wonActive: 0, wonNature: 0 },
+    goals: { week: null, active: false, nature: false, people: false, wonActive: 0, wonNature: 0, wonPeople: 0 },
+    // people: your circle, hangouts, the 5 days, friends on the website
+    people: [],
+    hang: null,
+    hangMinutes: 0,
+    meets: [],
+    reached: 0,
+    five: null,
+    fives: 0,
+    actCount: 0,
+    share: { on: false, code: '', active: true },
+    team: { week: null, paid: [] },
+    teamWins: 0,
   };
 }
 
@@ -325,10 +338,22 @@ function judgeExam(s, cleared, ev) {
   }
 }
 
+// Only one clock runs at a time
+const BUSY = {
+  dungeon: 'Finish your dungeon first.',
+  expedition: 'You are on an offline expedition. Finish it first.',
+  live: 'Your activity clock is running. Finish it first.',
+  hang: 'Your hangout is still on. Finish it first.',
+};
+function busy(s, self) {
+  const k = Object.keys(BUSY).find(x => x !== self && s[x]);
+  return k ? [{ type: 'error', text: BUSY[k] }] : null;
+}
+
 // ---------- dungeon (focus timer) ----------
 export function dungeonStart(s, preset, link) {
-  if (s.expedition) return [{ type: 'error', text: 'You are on an offline expedition. Finish it first.' }];
-  if (s.live) return [{ type: 'error', text: 'Your activity clock is running. Finish it first.' }];
+  const no = busy(s, 'dungeon');
+  if (no) return no;
   const now = Date.now();
   s.dungeon = { phase: 'focus', focus: preset.focus, rest: preset.rest, start: now, ends: now + preset.focus * 60000, link: link || null };
   return [{ type: 'dungeon-start' }];
@@ -447,6 +472,11 @@ export function checkTitles(s) {
   if (s.spots.some(x => x.km > 100)) unlock(s, 'far-horizon', ev);
   if (s.sideCount >= 10) unlock(s, 'side-quester', ev);
   if (moveTotals(s).km >= 42.2) unlock(s, 'marathoner', ev);
+  if (s.hangMinutes > 0) unlock(s, 'fire-keeper', ev);
+  if (s.hangMinutes >= 600) unlock(s, 'good-company', ev);
+  if (s.fives) unlock(s, 'connector', ev);
+  if (s.people.length >= 5 && s.people.every(p => p.last && !p.rough && !isDue(p))) unlock(s, 'full-circle', ev);
+  if (s.teamWins) unlock(s, 'side-by-side', ev);
   const place = checkWorld(s);
   if (Object.keys(s.world.done).length >= 5) unlock(s, 'globetrotter', ev);
   if (s.world.done.everest) unlock(s, 'summit', ev);
@@ -538,6 +568,7 @@ export function counters(s) {
   const c = {
     quests, cleared: s.streak.total + (isCleared(s, today()) ? 1 : 0), dungeon: s.dungeonMinutes, offline: s.offlineMinutes,
     urges: s.urges.surfed, bounties: s.bountyCount, reviews: s.reviews, spots: s.spots.length, sides: s.sideCount, ...moveTotals(s),
+    hang: s.hangMinutes, reach: s.reached, acts: s.actCount,
   };
   for (const st of STATS) c['stat:' + st.id] = s.stats[st.id];
   return c;
@@ -611,8 +642,8 @@ export const urgesToday = (s, k = today()) => (s.days[k]?.urges || []).filter(u 
 
 // ---------- offline expeditions ----------
 export function expStart(s, min, act, now = Date.now()) {
-  if (s.dungeon) return [{ type: 'error', text: 'Finish your dungeon first.' }];
-  if (s.live) return [{ type: 'error', text: 'Your activity clock is running. Finish it first.' }];
+  const no = busy(s, 'expedition');
+  if (no) return no;
   if (s.expedition) return [];
   s.expedition = { start: now, ends: now + min * 60000, min, act: act?.name || '', cat: act?.cat || '' };
   return [{ type: 'exp-start', min }];
@@ -680,11 +711,12 @@ export function undoBounty(s, id) {
 }
 
 // ---------- daily chest ----------
-// Opened by real-life actions: bounties, expeditions, activities, places, side quests, and one urge a day
+// Opened by real-life actions: bounties, expeditions, activities, places, side quests, people, and one urge a day
 export function realCount(s, k = today()) {
   const d = s.days[k] || {};
   return Object.keys(d.bounties || {}).length + (d.exps || []).length + (urgesToday(s, k) ? 1 : 0)
-    + (d.moves || []).length + (d.spots || []).length + (d.sides || []).length;
+    + (d.moves || []).length + (d.spots || []).length + (d.sides || []).length
+    + (d.hangs || []).length + (d.reach || []).filter(r => !r.hang).length + (d.act ? 1 : 0);
 }
 export function chestInfo(s, k = today()) {
   const count = realCount(s, k);
@@ -811,9 +843,11 @@ export function moveTotals(s) {
   return { active: Math.round(active), nature, km: Math.round(km * 10) / 10 };
 }
 export function weekOf(s, w = weekStart(today())) {
-  const r = { active: 0, nature: 0, strength: 0, km: 0, count: 0 };
+  const r = { active: 0, nature: 0, strength: 0, km: 0, count: 0, people: 0, quests: 0 };
   for (let i = 0; i < 7; i++) {
-    const list = s.days[addDays(w, i)]?.moves || [];
+    const d = s.days[addDays(w, i)], list = d?.moves || [];
+    r.people += (d?.hangs || []).reduce((a, h) => a + h.real, 0);
+    r.quests += Object.keys(d?.done || {}).length;
     for (const a of list) { r.active += activeOf(a); if (a.nature) r.nature += a.min; r.km += a.km || 0; r.count++; }
     if (list.some(a => moveOf(a.type).strength)) r.strength++;
   }
@@ -879,18 +913,19 @@ function takeBack(s, r, stat) {
   if (s.trek && weekStart(r.paid) === s.trek.week) unwalkTrek(s, r.xp || 0);
 }
 
-// The two weekly goals pay once a week
+// The weekly goals pay once a week each
+const GOALS = [['active', EXPLORE.active, 'wonActive', 'STR'], ['nature', EXPLORE.nature, 'wonNature', 'VIT'], ['people', PEOPLE.week, 'wonPeople', 'SOC']];
 function checkGoals(s) {
   const w = weekStart(today()), g = s.goals;
-  if (g.week !== w) Object.assign(g, { week: w, active: false, nature: false });
+  if (g.week !== w) Object.assign(g, { week: w, active: false, nature: false, people: false });
   const r = weekOf(s, w), ev = [];
-  for (const id of ['active', 'nature']) {
-    if (g[id] || r[id] < EXPLORE[id]) continue;
+  for (const [id, min, won, stat] of GOALS) {
+    if (g[id] || r[id] < min) continue;
     g[id] = true;
-    g[id === 'active' ? 'wonActive' : 'wonNature']++;
+    g[won]++;
     s.gold += EXPLORE.weekGold;
-    const e = { type: 'week-goal', goal: id, bonus: EXPLORE.weekGold };
-    ev.push(...realReward(s, EXPLORE.weekXp, id === 'active' ? 'STR' : 'VIT', 1, e));
+    const e = { type: 'week-goal', goal: id, min, bonus: EXPLORE.weekGold };
+    ev.push(...realReward(s, EXPLORE.weekXp, stat, 1, e));
   }
   return ev;
 }
@@ -898,8 +933,8 @@ function checkGoals(s) {
 // ---------- explore: activity clock ----------
 // Runs on timestamps, so it stays right with the screen off
 export function liveStart(s, type, now = Date.now()) {
-  if (s.dungeon) return [{ type: 'error', text: 'Finish your dungeon first.' }];
-  if (s.expedition) return [{ type: 'error', text: 'You are on an offline expedition. Finish it first.' }];
+  const no = busy(s, 'live');
+  if (no) return no;
   if (s.live) return [];
   s.live = { type: moveOf(type).id, start: now, off: 0, paused: null };
   return [{ type: 'live-start', kind: s.live.type }];
@@ -1000,4 +1035,169 @@ export function doSide(s, id, note) {
   d.sides = [...(d.sides || []), id];
   s.gold += EXPLORE.sideGold;
   return realReward(s, EXPLORE.sideXp, q.stat, 2, { type: 'side', name: q.name, spot: !!q.spot, bonus: EXPLORE.sideGold });
+}
+
+// ---------- people: your circle ----------
+export const personOf = (s, id) => s.people.find(p => p.id === id) || null;
+export const sinceDays = (p, t = today()) => (p.last ? Math.max(0, Math.round((parseKey(t) - parseKey(p.last)) / 864e5)) : null);
+export const isDue = p => { const n = sinceDays(p); return n == null || n >= p.every; };
+// 0 is right by the fire, 1 is as long as the rhythm you chose, 1.6 is the edge of the light
+export const drift = p => { const n = sinceDays(p); return n == null ? 1.6 : Math.min(1.6, n / p.every); };
+const reachRank = id => REACH.findIndex(r => r.id === id);
+const cleanPerson = m => ({
+  name: (m.name || '').trim().slice(0, 24),
+  emblem: EMBLEMS.some(e => e[0] === m.emblem) ? m.emblem : EMBLEMS[0][0],
+  cloth: Math.max(0, Math.min(CLOTHS.length - 1, Math.round(+m.cloth) || 0)),
+  every: RHYTHMS.some(r => r.days === +m.every) ? +m.every : 14,
+  note: (m.note || '').trim().slice(0, 140),
+});
+export function addPerson(s, m) {
+  const x = cleanPerson(m);
+  if (!x.name) return [{ type: 'error', text: 'Give them a name.' }];
+  if (s.people.length >= PEOPLE.max) return [{ type: 'error', text: `Your circle holds ${PEOPLE.max} people. It stays small on purpose.` }];
+  const seen = LAST_SEEN.find(l => l.id === m.seen);
+  const p = { id: uid(), ...x, last: seen ? addDays(today(), -seen.ago) : null, rough: true, by: '', n: 0, mins: 0 };
+  if (m.uid) p.uid = m.uid;
+  s.people.push(p);
+  return [{ type: 'person', id: p.id }];
+}
+export function editPerson(s, id, m) {
+  const p = personOf(s, id), x = cleanPerson(m);
+  if (p) Object.assign(p, { ...x, name: x.name || p.name });
+  return [];
+}
+export function removePerson(s, id) { s.people = s.people.filter(p => p.id !== id); return [{ type: 'removed' }]; }
+
+export const reachToday = (s, id) => (s.days[today()]?.reach || []).find(r => r.p === id) || null;
+// Once a day for each person. Meeting later on the same day still counts on top of a message.
+export function logReach(s, id, how) {
+  const p = personOf(s, id), kind = REACH.find(r => r.id === how);
+  if (!p || !kind) return [];
+  const old = reachToday(s, id);
+  if (old && reachRank(old.how) >= reachRank(how)) return [{ type: 'error', text: `${p.name} is already in for today.` }];
+  const list = day(s, today()).reach || [];
+  const pays = (old ? old.xp > 0 : list.filter(r => r.xp > 0).length < PEOPLE.reachDaily);
+  const xp = pays ? kind.xp - (old ? REACH[reachRank(old.how)].xp : 0) : 0;
+  const rec = touch(s, p, how, false);
+  const event = { type: 'reach', id, how };
+  const ev = realReward(s, xp, 'SOC', xp && !old ? 1 : 0, event);
+  Object.assign(rec, { paid: today(), xp: (rec.xp || 0) + event.xp, gold: (rec.gold || 0) + event.gold, pts: (rec.pts || 0) + event.pts });
+  return ev;
+}
+function touch(s, p, how, hang) {
+  const t = today(), d = day(s, t);
+  d.reach = d.reach || [];
+  let rec = d.reach.find(r => r.p === p.id);
+  if (!rec) {
+    rec = { p: p.id, how, prev: p.last, prevBy: p.by, rough: !!p.rough, hang };
+    d.reach.push(rec);
+    p.n++;
+    s.reached++;
+  } else if (reachRank(how) > reachRank(rec.how)) rec.how = how;
+  Object.assign(p, { last: t, by: rec.how, rough: false });
+  return rec;
+}
+export function undoReach(s, id) {
+  const d = s.days[today()], rec = reachToday(s, id), p = personOf(s, id);
+  if (!rec || rec.hang) return [];
+  if (d.chest) return [{ type: 'error', text: "Today's chest is already open, so this one stays." }];
+  d.reach = d.reach.filter(r => r !== rec);
+  if (p) { Object.assign(p, { last: rec.prev, by: rec.prevBy, rough: rec.rough }); p.n = Math.max(0, p.n - 1); }
+  s.reached = Math.max(0, s.reached - 1);
+  takeBack(s, rec, 'SOC');
+  return [{ type: 'undo' }];
+}
+
+// ---------- people: phone-free hangouts ----------
+// Runs on timestamps, like the other clocks, so the phones can stay in the middle of the table
+export function hangStart(s, { ids = [], others = 0, plan = '' } = {}, now = Date.now()) {
+  const no = busy(s, 'hang');
+  if (no) return no;
+  if (s.hang) return [];
+  const who = ids.filter(id => personOf(s, id)), more = Math.max(0, Math.min(30, Math.round(+others) || 0));
+  if (!who.length && !more) return [{ type: 'error', text: 'Who are you with? Pick at least one person.' }];
+  s.hang = { start: now, ids: who, others: more, plan };
+  return [{ type: 'hang-start' }];
+}
+export const hangMs = (s, now = Date.now()) => (s.hang ? Math.max(0, now - s.hang.start) : 0);
+export const hangMinutes = (s, now = Date.now()) => Math.min(PEOPLE.hangMax, Math.floor(hangMs(s, now) / 60000));
+export function hangWho(s, g = s.hang) {
+  const names = (g?.ids || []).map(id => personOf(s, id)?.name).filter(Boolean);
+  if (g?.others) names.push(names.length ? `${g.others} more` : g.others === 1 ? 'one other person' : `${g.others} people`);
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || 'someone';
+}
+export function hangDrop(s) { s.hang = null; return []; }
+// `min` can only be shorter than the clock, for when someone forgot to stop it
+export function hangFinish(s, { report, min, note } = {}, now = Date.now()) {
+  const g = s.hang;
+  if (!g) return [];
+  const ran = hangMinutes(s, now), used = min > 0 ? Math.min(ran, Math.round(min)) : ran;
+  const who = hangWho(s, g);
+  s.hang = null;
+  if (used < PEOPLE.hangMinMin) return [{ type: 'hang-short', min: used }];
+  const rep = HANG_REPORTS.find(r => r.id === report) || HANG_REPORTS[0], t = today(), d = day(s, t);
+  d.hangs = d.hangs || [];
+  const before = d.hangs.reduce((a, h) => a + h.min, 0);
+  const counted = Math.max(0, Math.min(used, PEOPLE.hangDaily - before)), real = Math.round(used * rep.share);
+  d.hangs.push({ min: used, real, n: g.ids.length + g.others, at: now });
+  for (const p of g.ids.map(id => personOf(s, id)).filter(Boolean)) { touch(s, p, 'met', true).hang = true; p.mins += real; }
+  s.hangMinutes += real;
+  s.meets.unshift({ k: t, who: who.slice(0, 120), min: used, note: (note || '').trim().slice(0, 200) });
+  s.meets = s.meets.slice(0, 60);
+  const event = { type: 'hang', min: used, report: rep.id, who };
+  const ev = realReward(s, Math.round(counted * PEOPLE.hangXp * rep.share), 'SOC', counted ? Math.max(1, Math.round(counted * rep.share / 15)) : 0, event);
+  return [...ev, ...checkGoals(s)];
+}
+
+// ---------- people: five days of connection ----------
+export function fiveStart(s) {
+  if (s.five) return [];
+  s.five = { start: today(), log: [] };
+  return [{ type: 'five-start' }];
+}
+// One act of each kind a day, in an order that takes a while to repeat
+export function actsFor(k = today()) {
+  const n = Math.round((parseKey(k) - parseKey('2024-01-01')) / 864e5);
+  return ACT_KINDS.map((g, i) => { const l = ACTS.filter(a => a.kind === g.id); return l[(((n + i * 2) % l.length) + l.length) % l.length]; });
+}
+export const actToday = s => s.five?.log.find(x => x.k === today()) || null;
+export function doAct(s, id) {
+  const a = ACTS.find(x => x.id === id);
+  if (!a || !s.five) return [];
+  if (actToday(s) || s.days[today()]?.act) return [{ type: 'error', text: 'One act a day is enough. The next one comes tomorrow.' }];
+  s.five.log.push({ k: today(), act: id });
+  s.actCount++;
+  day(s, today()).act = id;
+  const n = s.five.log.length;
+  const ev = realReward(s, PEOPLE.actXp, 'SOC', 1, { type: 'act', name: a.name, n });
+  if (n < 5) return ev;
+  s.five = null;
+  s.fives++;
+  s.gold += PEOPLE.fiveGold;
+  return [...ev, ...realReward(s, PEOPLE.fiveXp, 'SOC', 2, { type: 'five-done', bonus: PEOPLE.fiveGold })];
+}
+
+// ---------- friends: what cheers and team quests are worth ----------
+export const cheeredToday = (s, pair) => s.days[today()]?.cheers?.[pair] || null;
+export function logCheer(s, pair, kind) {
+  const d = day(s, today());
+  d.cheers = d.cheers || {};
+  if (d.cheers[pair]) return [];
+  const xp = Object.keys(d.cheers).length < PEOPLE.cheerDaily ? PEOPLE.cheerXp : 0;
+  d.cheers[pair] = kind;
+  return realReward(s, xp, 'SOC', 0, { type: 'cheer', kind });
+}
+export const teamQuestOf = id => TEAM_QUESTS.find(q => q.id === id) || null;
+export const teamPart = (s, id, w = weekStart(today())) => Math.round(weekOf(s, w)[teamQuestOf(id)?.id] || 0);
+const teamWeek = s => { const w = weekStart(today()); if (s.team.week !== w) s.team = { week: w, paid: [] }; return s.team; };
+export const teamPaid = (s, pair) => teamWeek(s).paid.includes(pair);
+// Paid once a week for each friend, for up to three friends
+export function teamWin(s, pair, id) {
+  const t = teamWeek(s), q = teamQuestOf(id);
+  if (!q || t.paid.includes(pair)) return [];
+  const pays = t.paid.length < PEOPLE.teamWeekly;
+  t.paid.push(pair);
+  s.teamWins++;
+  if (pays) s.gold += PEOPLE.teamGold;
+  return realReward(s, pays ? PEOPLE.teamXp : 0, 'SOC', 1, { type: 'team-won', quest: q.id, bonus: pays ? PEOPLE.teamGold : 0 });
 }
