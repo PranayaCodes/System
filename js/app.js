@@ -3,18 +3,23 @@ import * as E from './engine.js';
 import * as Store from './store.js';
 import * as V from './views.js';
 import * as Cloud from './cloud.js';
-import { PACKS, RANKS, DUNGEON_PRESETS, TITLES, ALLIES, BOSSES, RARITY } from './data.js';
+import { PACKS, RANKS, DUNGEON_PRESETS, RARITY, PLACES, PLACE_KINDS, TREKS, UNPLUG, MENU_IDEAS, MENU_DEFAULTS, EXPEDITION_PRESETS } from './data.js';
 import { toast, celebrate, floatText, burst, motes, esc } from './fx.js';
 import { play, buzz, unlockAudio, setSound } from './sound.js';
-import { hills, cloud, ally, bossArt, hero } from './art.js';
+import { hills, cloud, badge, item } from './art.js';
+import { mountGlobe, zoomBy, flyTo } from './globe.js';
+import { paintWaiting } from './places.js';
+import { nowPlace, placeStates } from './world.js';
+import { plural } from './ui.js';
 
 let s = null;
-const ui = { preset: '50', draft: null };
+const ui = { preset: '50', draft: null, exp: '30', expAct: '', bar: null, spent: 0, urge: null };
 // Website with Google sign-in: 'boot' while checking, 'signin' for the sign-in screen
 let mode = 'game';
 let account = null;                    // the signed-in Google player
 const authUi = { busy: false, error: '', retry: false };
-let ob = { step: 0, name: '', buddy: '', why: '', wake: '06:30', sleep: '22:30', chrono: 'morning', picks: [], anchors: {} };
+const freshOb = () => ({ step: 0, name: '', why: '', wake: '06:30', sleep: '22:30', chrono: 'morning', picks: [], anchors: {}, base: null, menu: [...MENU_DEFAULTS] });
+let ob = freshOb();
 const $ = id => document.getElementById(id);
 const ROUTES = V.TABS.map(t => t.id);
 const route = () => (ROUTES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today');
@@ -34,6 +39,7 @@ function render() {
   if (mode !== 'game') {
     document.body.classList.add('ob');
     $('main').innerHTML = mode === 'signin' ? V.signIn(authUi) : V.booting();
+    globe();
     return;
   }
   document.body.classList.toggle('calm', !s.settings.fx);
@@ -41,6 +47,7 @@ function render() {
   if (!s.onboarded) {
     document.body.classList.add('ob');
     $('main').innerHTML = V.onboarding(ob);
+    globe();
     return;
   }
   document.body.classList.remove('ob');
@@ -51,6 +58,29 @@ function render() {
   $('tabs').innerHTML = V.tabs(r, s);
   $('main').innerHTML = V[r](s, ui);
   ui.just = null;
+  globe();
+  if (r === 'world') setTimeout(paintWaiting, 60);
+}
+
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || (s && !s.settings.fx);
+function globe() {
+  const cv = $('globe');
+  if (!cv) return;
+  if (mode === 'game' && s.onboarded) mountGlobe(cv, { states: placeStates(s), focus: nowPlace(s).id, calm: still(), onPick: showPlace });
+  else mountGlobe(cv, { states: Object.fromEntries(PLACES.map(p => [p.id, 'done'])), spin: true, road: false, calm: still() });
+}
+function showPlace(id) { flyTo(id); openSheet(V.placeSheet(s, id)); }
+
+// Minutes spent in The System itself today, kept on this device only
+const SPENT = 'the-system/spent';
+function countSpent() {
+  if (document.hidden || mode !== 'game') return;
+  ui.spent++;
+  if (ui.spent % 10 && ui.spent > 1) return;
+  try { localStorage.setItem(SPENT, `${E.today()}:${ui.spent}`); } catch { /* private mode */ }
+}
+function loadSpent() {
+  try { const [k, v] = (localStorage.getItem(SPENT) || '').split(':'); ui.spent = k === E.today() ? +v || 0 : 0; } catch { ui.spent = 0; }
 }
 
 const LEVEL_LINES = [
@@ -73,64 +103,62 @@ const MILESTONE_LINES = {
   365: 'A whole year. You are not the same Player who started.',
 };
 
-const bossName = id => BOSSES.find(b => b.id === id)?.name || 'the boss';
-
 // ---------- feedback for engine events ----------
 function feedback(events, from) {
-  const rank = E.rankOf(s);
-  // Several allies at once (an old save, or a big day): one moment for all
-  const joined = events.filter(e => e.type === 'ally');
-  if (joined.length > 1) {
-    events = events.filter(e => e.type !== 'ally');
-    const list = joined.map(e => ALLIES.find(a => a.id === e.id));
-    play('level');
-    celebrate({ kind: 'ally', kicker: 'New allies', title: `${list.length} allies join you`, text: `${list.map(a => `${a.name} the ${a.role.toLowerCase()}`).join(', ')}. Pick who fights beside you on the Party screen.`, color: '#B79AF0', bg: '#1A1A2A', button: 'Meet them', art: `<div class="duo">${list.slice(0, 3).map(a => ally(a.id, { size: 104, label: a.name })).join('')}</div>` });
-  }
+  const here = nowPlace(s).id;
+  const art = () => V.postcard(here);
+  const gains = e => [...(e.xp ? [`+${e.xp} XP`] : []), ...(e.gold ? [`+${e.gold} Gold`] : []), ...(e.stat ? [`${e.stat} +${e.pts}`] : []), ...(e.km ? [`${e.km.toLocaleString()} km along the trek`] : [])];
   for (const e of events) {
     switch (e.type) {
       case 'quest': {
         play(e.kind === 'full' ? 'quest' : 'min'); buzz();
         floatText(from, `+${e.xp} XP`);
         if (from) { const r = from.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, null, e.kind === 'full' ? 18 : 8); }
-        toast({ title: e.kind === 'full' ? 'Quest complete' : 'Tiny version done', tone: 'good', lines: [`+${e.xp} XP`, `+${e.gold} Gold`, `${e.stat} +${e.pts}`, ...(e.raid ? [`${e.raid} damage to ${bossName(s.raid?.boss)}`] : []), ...(e.bonus ? [`+${e.bonus} comeback bonus`] : []), ...(e.capped ? ['Daily soft cap: recovery is part of training'] : [])] });
+        toast({ title: e.kind === 'full' ? 'Quest complete' : 'Tiny version done', tone: 'good', lines: [...gains(e), ...(e.bonus ? [`+${e.bonus} comeback bonus`] : []), ...(e.capped ? ['Daily soft cap: recovery is part of training'] : [])] });
         break;
       }
       case 'loot': play('loot'); toast({ title: `${RARITY[e.rarity]?.name || 'Common'} loot: ${e.name}`, tone: { common: 'sys', rare: 'sys', epic: 'rare', legendary: 'gold' }[e.rarity] || 'rare', ic: 'spark', lines: [`+${e.gold} Gold`], ms: e.rarity === 'legendary' ? 4500 : 2600 }); if (e.rarity === 'legendary') burst(innerWidth / 2, innerHeight / 3, null, 50); break;
-      case 'ally': {
-        const a = ALLIES.find(x => x.id === e.id);
+      case 'trek-new': { const r = trekBy(e.id); toast({ title: e.first ? `This week's trek: ${r.name}` : `New trek: ${r.name}`, tone: 'gold', ic: 'map', lines: [`${r.km.toLocaleString()} km. Everything you do moves you along.`], ms: 4500 }); break; }
+      case 'trek-over': toast({ title: `${trekBy(e.id).name}: you made it ${e.km.toLocaleString()} km`, tone: 'sys', ic: 'map', lines: ['The week is over. A new trek starts today.'], ms: 4500 }); break;
+      case 'trek-won': play('level'); celebrate({ kind: 'trek', kicker: 'Trek finished', title: `${trekBy(e.id).km.toLocaleString()} km`, text: `${trekBy(e.id).name}: done. +${e.gold} Gold. The next trek starts on Monday.`, color: '#E8B84A', bg: '#2A2010', button: 'Continue', art: V.trekArt(e.id) }); break;
+      case 'place-open': { const p = E.placeOf(e.id); play('level'); celebrate({ kind: 'place', kicker: e.first ? 'Your journey begins' : 'New place unlocked', title: p.name, text: `${p.fact} Three quests wait for you here.`, color: PLACE_KINDS[p.kind].color, bg: '#141E2A', button: 'Go there', art: V.postcard(p.id) }); break; }
+      case 'place-done': {
+        const p = E.placeOf(e.id), nx = e.next && E.placeOf(e.next);
         play('level');
-        celebrate({ kind: 'ally', kicker: `${RARITY[a.rarity].name} ally`, title: `${a.name} joins you`, text: `${a.role}. ${a.about} ${e.joined ? 'Already in your party.' : 'Add them to your party from the Party screen.'}`, color: RARITY[a.rarity].color, bg: '#1A1A2A', button: 'Welcome', art: `<div class="duo">${hero(s.rank, { size: 130, mood: 'cheer' })}${ally(a.id, { size: 130, label: a.name })}</div>` });
+        celebrate({ kind: 'place', kicker: 'Passport stamped', title: p.name, text: `+${e.gold} Gold. ${!nx ? 'That was the last stop. You have seen the whole world.' : e.open ? `The road to ${nx.name} is open. You are on your way.` : `Next stop: ${nx.name}, at level ${nx.level}.`}`, color: PLACE_KINDS[p.kind].color, bg: '#141E2A', button: 'Continue', art: V.postcard(p.id) });
         break;
       }
-      case 'bond': { const a = ALLIES.find(x => x.id === e.id); toast({ title: `Bond with ${a.name}: level ${e.level}`, tone: 'rare', ic: 'star', lines: ['Their perk just got stronger.'] }); break; }
-      case 'party': play(e.on ? 'quest' : 'min'); break;
-      case 'raid-new': toast({ title: e.first ? `Raid boss: ${bossName(e.boss)}` : `A new raid boss appears: ${bossName(e.boss)}`, tone: 'danger', ic: 'crown', lines: [`${e.hp} HP. Every XP you earn this week is damage.`], ms: 4500 }); break;
-      case 'raid-escaped': toast({ title: `${bossName(e.boss)} got away`, tone: 'warn', ic: 'crown', lines: [`It had ${e.left} HP left. No penalty, a new boss is here.`], ms: 4500 }); break;
-      case 'raid-won': {
-        const b = BOSSES.find(x => x.id === e.boss);
-        const names = e.party.map(id => ALLIES.find(a => a.id === id)?.name).filter(Boolean);
-        play('level');
-        celebrate({ kind: 'raid', kicker: 'Raid cleared', title: `${b.name} falls`, text: `+${e.gold} Gold from the raid chest.${names.length ? ` ${names.join(' and ')} fought beside you.` : ''} A new boss arrives on Monday.`, color: b.color, bg: '#2A1616', button: 'Claim', art: `<div class="duo">${hero(s.rank, { size: 130, mood: 'cheer' })}${bossArt(b.id, { size: 150, beaten: true, label: b.name })}</div>` });
-        break;
-      }
+      case 'urge-surfed': play('quest'); buzz(); toast({ title: e.outcome === 'work' ? 'You chose to start' : 'You chose real life', tone: 'good', ic: 'sprout', lines: e.xp ? gains(e) : ['Still counts, even past the daily XP limit.'], ms: 3200 }); break;
+      case 'urge-gave': toast({ title: 'Logged, no penalty', tone: 'sys', ic: 'hand', lines: ['Set a timer before you open the app. Noticing the urge is already progress.'], ms: 4500 }); break;
+      case 'exp-start': play('start'); toast({ title: 'Expedition started', tone: 'good', ic: 'map', lines: [`See you in ${e.min} minutes. Put the phone away.`], ms: 4000 }); break;
+      case 'exp-short': toast({ title: 'Expedition ended', tone: 'sys', ic: 'map', lines: ['Too short to count this time.'] }); break;
+      case 'exp-done': play('bell'); celebrate({ kind: 'exp', kicker: e.full ? 'Expedition complete' : 'Back from the expedition', title: `${e.min} min`, text: `${e.act ? `${e.act}. ` : ''}${gains(e).join(', ') || 'You reached the daily XP limit, but the time was still yours'}.${e.report === 'down' ? '' : ' Thanks for being honest.'}`, color: '#4FE0A0', bg: '#10302A', button: 'Continue', art: art() }); break;
+      case 'bounty': play('quest'); buzz(); floatText(from, `+${e.xp} XP`); toast({ title: 'Bounty done', tone: 'good', ic: 'sun', lines: gains(e) }); break;
+      case 'chest-ready': play('loot'); toast({ title: 'Your daily chest is ready', tone: 'gold', ic: 'spark', lines: ['Open it on the Unplug screen.'], ms: 3500 }); break;
+      case 'chest': play('loot'); celebrate({ kind: 'chest', kicker: `${RARITY[e.rarity].name} chest`, title: `+${e.gold} Gold`, text: e.shield ? 'And a streak shield. It protects your streak on one missed day.' : 'Earned away from the screen.', color: RARITY[e.rarity].color, bg: '#2A2010', button: 'Take it', art: item('chestOpen', 150) }); break;
+      case 'screen-saved': toast({ title: 'Screen time saved', tone: e.under ? 'good' : 'sys', ic: 'phone', lines: [...(e.first ? gains(e) : []), e.under ? 'Under your goal.' : 'Over your goal. Today is a new day.'], ms: 3200 }); break;
+      case 'challenge-start': play('start'); toast({ title: `${e.len}-day challenge started`, tone: 'rare', ic: 'flame', lines: ['Check in here every day.'], ms: 3500 }); break;
+      case 'challenge-day': play(e.kept ? 'quest' : 'min'); toast({ title: e.kept ? `${plural(e.n, 'day')} kept` : 'Slip logged', tone: e.kept ? 'good' : 'sys', ic: 'flame', lines: e.kept ? [] : ['One day is one day. Pick it up again now.'] }); break;
+      case 'challenge-lost': toast({ title: 'Challenge ended', tone: 'warn', ic: 'flame', lines: [`You kept ${e.kept} of ${e.len} days, and those days were real. Start again when you're ready.`], ms: 6000 }); break;
+      case 'challenge-won': play('level'); celebrate({ kind: 'challenge', kicker: 'Challenge complete', title: `${e.len} days`, text: `You kept ${e.kept} of ${e.len}. +${e.xp} XP, +${e.gold} Gold. Decide now how you want to use your phone from here.`, color: '#B79AF0', bg: '#1E1830', button: 'Continue', art: art() }); break;
       case 'day-cleared': toast({ title: 'All daily quests cleared', tone: 'good', ic: 'flame', lines: [`Streak: ${e.streak} day${e.streak === 1 ? '' : 's'}`] }); break;
-      case 'level': play('level'); celebrate({ kind: 'level', kicker: 'Level up', title: `Level ${e.level}`, text: LEVEL_LINES[e.level % LEVEL_LINES.length], rank: s.rank, color: '#E8B84A', bg: '#2A2410' }); break;
+      case 'level': play('level'); celebrate({ kind: 'level', kicker: 'Level up', title: `Level ${e.level}`, text: LEVEL_LINES[e.level % LEVEL_LINES.length], art: art(), color: '#E8B84A', bg: '#2A2410' }); break;
       case 'exam-ready': toast({ title: `${e.rank}-rank exam unlocked`, tone: 'rare', ic: 'crown', lines: ['Start it from the Quests or Status screen.'], ms: 4000 }); break;
       case 'exam-start': toast({ title: `${e.rank}-rank exam started`, tone: 'rare', ic: 'crown', lines: ['Clear your daily quests to pass.'] }); break;
-      case 'rank-up': { const r = RANKS.find(x => x.id === e.rank); play('level'); celebrate({ kind: 'rank', kicker: 'Rank up', title: `${e.rank}-Rank`, text: `You are now a ${r.name}. New gear unlocked.`, rank: e.rank, color: r.color, bg: '#1E2A22', button: 'Continue' }); break; }
+      case 'rank-up': { const r = RANKS.find(x => x.id === e.rank); play('level'); celebrate({ kind: 'rank', kicker: 'Rank up', title: `${e.rank}-Rank`, text: `You are now a ${r.name}. The road goes on.`, art: badge(e.rank, 150), color: r.color, bg: '#1E2A22', button: 'Continue' }); break; }
       case 'exam-failed': toast({ title: `${e.rank}-rank exam ended`, tone: 'warn', lines: ["Not this time. Start it again whenever you're ready."], ms: 4500 }); break;
-      case 'milestone': play('level'); celebrate({ kind: 'streak', kicker: 'Streak milestone', title: `${e.days} days`, text: MILESTONE_LINES[e.days] || 'Keep going.', rank: s.rank, color: '#F2955A', bg: '#3A1E10' }); break;
+      case 'milestone': play('level'); celebrate({ kind: 'streak', kicker: 'Streak milestone', title: `${e.days} days`, text: MILESTONE_LINES[e.days] || 'Keep going.', art: art(), color: '#F2955A', bg: '#3A1E10' }); break;
       case 'shield-earned': toast({ title: 'Streak Shield earned', tone: 'sys', ic: 'shield', lines: ['It protects your streak on one missed day.'] }); break;
       case 'shield-used': toast({ title: 'A Shield protected your streak', tone: 'sys', ic: 'shield', lines: [`You missed ${e.date}, but your streak is safe.`], ms: 4500 }); break;
       case 'wounded': toast({ title: 'Streak wounded', tone: 'warn', ic: 'flame', lines: [`One missed day doesn't erase ${e.streak} days of work. Clear today's quests to heal it.`], ms: 6000 }); break;
       case 'broken': toast({ title: `Streak ended at ${e.streak} days`, tone: 'warn', ic: 'flame', lines: [`Your best is ${e.best}. Total days completed stays. Start again today.`], ms: 6000 }); break;
       case 'penalty': play('penalty'); toast({ title: 'Penalty Quest', tone: 'danger', ic: 'lock', lines: [`${e.loss ? `-${e.loss} Gold. ` : ''}Clear it to unlock the shop.`], ms: 5000 }); break;
       case 'penalty-done': play('quest'); toast({ title: 'Balance restored', tone: 'good', lines: ['The shop is open again.', 'DIS +1'] }); break;
-      case 'comeback': celebrate({ kind: 'comeback', kicker: 'Welcome back', title: 'Back on the trail', text: 'Your streak starts fresh, but your XP, stats and best streak are safe. No penalties piled up. Your first quest today gives bonus XP.', rank: s.rank, color: '#4FE0A0', bg: '#123A2A', button: 'Continue' }); break;
+      case 'comeback': celebrate({ kind: 'comeback', kicker: 'Welcome back', title: 'Back on the trail', text: 'Your streak starts fresh, but your XP, stats and best streak are safe. No penalties piled up. Your first quest today gives bonus XP.', art: art(), color: '#4FE0A0', bg: '#123A2A', button: 'Continue' }); break;
       case 'dungeon-start': play('start'); break;
-      case 'dungeon-clear': play('bell'); celebrate({ kind: 'dungeon', kicker: 'Dungeon cleared', title: `${e.min} min`, text: `+${e.xp} XP, +${e.gold} Gold, Focus +${e.pts}. Now take your break: stand up and look away from screens.`, rank: s.rank, color: '#4FE0A0', bg: '#10302A', button: 'Start break' }); break;
+      case 'dungeon-clear': play('bell'); celebrate({ kind: 'dungeon', kicker: 'Dungeon cleared', title: `${e.min} min`, text: `+${e.xp} XP, +${e.gold} Gold, Focus +${e.pts}. Now take your break: stand up and look away from screens.`, art: art(), color: '#4FE0A0', bg: '#10302A', button: 'Start break' }); break;
       case 'dungeon-failed': play('penalty'); toast({ title: 'You left the dungeon', tone: 'warn', ic: 'door', lines: ['No XP this time. Try a shorter dungeon next.'] }); break;
-      case 'rest-over': play('bell'); toast({ title: 'Break over', tone: 'sys', ic: 'dungeon', lines: ['Ready for another gate?'] }); break;
+      case 'rest-over': play('bell'); toast({ title: 'Break over', tone: 'sys', ic: 'dungeon', lines: ['Ready for another round?'] }); break;
       case 'review-saved': toast({ title: e.first ? 'Review saved' : 'Review updated', tone: 'good', ic: 'review', lines: e.first ? [`+${e.xp} XP`, 'SPR +1'] : [] }); break;
       case 'bought': play('loot'); toast({ title: `Reward unlocked: ${e.name}`, tone: 'gold', ic: 'coin', lines: [`-${e.price} Gold. Enjoy it, you earned it.`] }); break;
       case 'title': toast({ title: `Title earned: ${e.name}`, tone: 'rare', ic: 'crown', ms: 3500 }); break;
@@ -142,22 +170,49 @@ function feedback(events, from) {
   }
 }
 
-function commit(events = [], from) {
-  Store.save(s, [E.today()]);
+const trekBy = id => TREKS.find(r => r.id === id);
+
+function commit(events = [], from, days = []) {
+  Store.save(s, [E.today(), ...days]);
   feedback(events, from);
   render();
 }
 
 // ---------- sheets ----------
 function openSheet(html, onOpen) {
+  const draft = ui.draft;  // the sheet about to open may be editing it
   closeSheet();
+  ui.draft = draft;
   const root = $('sheet-root');
   root.innerHTML = `<div class="scrim" data-scrim><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
   const first = root.querySelector('input,select,textarea,button');
   first?.focus();
   onOpen?.(root);
 }
-function closeSheet() { $('sheet-root').innerHTML = ''; ui.draft = null; }
+function closeSheet() { $('sheet-root').innerHTML = ''; ui.draft = null; clearInterval(ui.urge?.timer); ui.urge = null; }
+const redrawSheet = html => { const el = document.querySelector('#sheet-root .sheet'), y = el.scrollTop; el.innerHTML = html; el.scrollTop = y; };
+
+// ---------- "I want to scroll" ----------
+function openUrge() {
+  closeSheet();
+  ui.urge = { step: 'pause', left: UNPLUG.pauseSec, need: null, skip: 0, act: null };
+  $('sheet-root').innerHTML = '<div class="urge" role="dialog" aria-modal="true" aria-label="Before you scroll"></div>';
+  drawUrge();
+  ui.urge.timer = setInterval(() => {
+    const u = ui.urge;
+    if (!u || u.step !== 'pause') return;
+    u.left--;
+    if (u.left <= 0) { clearInterval(u.timer); u.step = 'need'; drawUrge(); }
+    else $('urge-left').textContent = u.left;
+  }, 1000);
+}
+function drawUrge() {
+  const el = document.querySelector('#sheet-root .urge');
+  if (!el) return;
+  el.innerHTML = V.urgeFlow(s, ui.urge);
+  el.querySelector('.urge-body button, .urge-x')?.focus();
+}
+const urgeStep = o => { Object.assign(ui.urge, o); drawUrge(); };
 
 // ---------- actions ----------
 const ACTIONS = {
@@ -209,13 +264,48 @@ const ACTIONS = {
   'delete-item': () => { s.shop = s.shop.filter(x => x.id !== ui.draft?.id); closeSheet(); commit(); },
   buy: (el) => commit(E.buy(s, el.dataset.id)),
   'set-title': (el) => { s.title = el.dataset.id; commit(); },
-  'party-join': (el) => {
-    let ev = E.joinParty(s, el.dataset.id);
-    // Party full: swap out the member who joined first
-    if (ev[0]?.type === 'error' && s.party.length) { E.leaveParty(s, s.party[0]); ev = E.joinParty(s, el.dataset.id); }
-    commit(ev);
+  // world
+  zoom: (el) => zoomBy(+el.dataset.id),
+  'globe-here': (el) => flyTo(el.dataset.id),
+  place: (el) => showPlace(el.dataset.id),
+  'all-stops': () => { ui.allStops = true; render(); },
+  // unplug
+  urge: () => openUrge(),
+  'urge-need': (el) => urgeStep({ step: 'menu', need: el.dataset.id, skip: 0 }),
+  'urge-more': () => urgeStep({ skip: ui.urge.skip + 1 }),
+  'urge-act': (el) => urgeStep({ step: 'go', act: s.menu.find(m => m.id === el.dataset.id) }),
+  'urge-back': () => urgeStep({ step: 'menu', act: null }),
+  'urge-real': () => { const u = ui.urge; closeSheet(); commit(E.logUrge(s, u.need, 'real', u.act)); },
+  'urge-exp': () => { const u = ui.urge; closeSheet(); location.hash = 'unplug'; commit([...E.logUrge(s, u.need, 'real', u.act), ...E.expStart(s, 15, u.act)]); },
+  'urge-work': () => { const u = ui.urge; closeSheet(); location.hash = 'dungeon'; commit([...E.logUrge(s, u.need, 'work'), ...E.dungeonStart(s, { id: '10', focus: 10, rest: 3, name: 'Starter' }, null)]); },
+  'urge-gave': () => { const u = ui.urge; closeSheet(); commit(E.logUrge(s, u.need, 'gave')); },
+  'exp-preset': (el) => { ui.exp = el.dataset.id; ui.expAct = $('exp-act')?.value || ''; render(); },
+  'exp-go': () => { const act = s.menu.find(m => m.id === $('exp-act').value) || null; commit(E.expStart(s, EXPEDITION_PRESETS.find(p => p.id === ui.exp).min, act || s.menu[Math.floor(Math.random() * s.menu.length)])); window.scrollTo(0, 0); },
+  'exp-back': () => openSheet(V.reportSheet(s)),
+  'exp-report': (el) => { closeSheet(); commit(E.expFinish(s, el.dataset.id)); },
+  bounty: (el) => commit(E.doBounty(s, el.dataset.id), el),
+  'bounty-undo': (el) => commit(E.undoBounty(s, el.dataset.id)),
+  chest: () => commit(E.openChest(s)),
+  'challenge-new': () => { ui.draft = { rule: 'one-app', len: 14, app: '' }; openSheet(V.challengeSheet(ui.draft)); },
+  'challenge-pick': (el) => {
+    ui.draft.app = $('ch-app')?.value || ui.draft.app;
+    ui.draft[el.dataset.group] = el.dataset.group === 'len' ? +el.dataset.id : el.dataset.id;
+    redrawSheet(V.challengeSheet(ui.draft));
   },
-  'party-leave': (el) => commit(E.leaveParty(s, el.dataset.id)),
+  'challenge-log': (el) => commit(E.logChallenge(s, el.dataset.id, !!el.dataset.kept)),
+  'challenge-quit': (el) => {
+    if (el.dataset.sure) return commit(E.quitChallenge(s));
+    el.dataset.sure = '1'; el.textContent = 'Tap again to stop it';
+  },
+  screen: () => openSheet(V.screenSheet(s)),
+  bar: (el) => { ui.bar = el.dataset.id; render(); },
+  menu: () => openSheet(V.menuSheet(s)),
+  'menu-toggle': (el) => {
+    const m = MENU_IDEAS[+el.dataset.id], has = s.menu.some(x => x.name === m.name);
+    if (has) s.menu = s.menu.filter(x => x.name !== m.name); else s.menu.push({ id: E.uid(), ...m });
+    commit(); redrawSheet(V.menuSheet(s));
+  },
+  'menu-remove': (el) => { s.menu = s.menu.filter(x => x.id !== el.dataset.id); commit(); redrawSheet(V.menuSheet(s)); },
   'titles-jump': () => $('titles')?.scrollIntoView({ behavior: 'smooth' }),
   settings: () => openSheet(V.settingsSheet(s, Store.syncStatus(), accountInfo())),
   google: async () => {
@@ -268,7 +358,7 @@ const ACTIONS = {
   'reset-go': () => {
     if ($('rs-in').value.trim() !== 'RESET') return toast({ title: 'Type RESET to confirm', tone: 'warn', ic: 'x' });
     s = E.newState();
-    ob = { step: 0, name: '', buddy: '', why: '', wake: '06:30', sleep: '22:30', chrono: 'morning', picks: [], anchors: {} };
+    ob = freshOb();
     Store.pushAll(s);
     closeSheet();
     commit();
@@ -287,29 +377,55 @@ const ACTIONS = {
     render();
     window.scrollTo(0, y);
   },
+  'ob-menu': (el) => {
+    const i = +el.dataset.id, f = document.querySelector('[data-form="ob-5"]');
+    ob.base = readDur(f, 'ob');
+    ob.menu = ob.menu.includes(i) ? ob.menu.filter(x => x !== i) : [...ob.menu, i];
+    const y = window.scrollY; render(); window.scrollTo(0, y);
+  },
   'ob-finish': (el) => {
     const t = E.today();
-    s.player = { ...s.player, name: ob.name.trim() || 'Player', buddy: ob.buddy.trim() || 'Onyx', why: ob.why.trim(), wake: ob.wake, sleep: ob.sleep, chrono: ob.chrono, start: t };
+    s.player = { ...s.player, name: ob.name.trim() || 'Player', why: ob.why.trim(), wake: ob.wake, sleep: ob.sleep, chrono: ob.chrono, start: t };
     s.quests = ob.picks.map(id => {
       const [p, i] = id.split(':');
       const q = PACKS.find(x => x.id === p).quests[+i];
       return E.makeQuest({ ...q, anchor: ob.anchors[id] ?? q.anchor, created: t });
     });
+    s.menu = ob.menu.map(i => ({ id: E.uid(), ...MENU_IDEAS[i] }));
+    if (ob.base) { s.screen.base = ob.base; s.screen.goal = Math.max(30, ob.base > 90 ? ob.base - 60 : ob.base); }
     s.onboarded = true;
     s.lastProcessed = E.addDays(t, -1);
     const ev = [{ type: 'quest', name: 'Drink a glass of water', kind: 'full', xp: 50, gold: 25, stat: 'VIT', pts: 1 }];
     s.stats.VIT += 1;
     const g = E.grant(s, 50);
     location.hash = 'today';
-    commit([...ev, ...g.filter(x => x.type !== 'grant')], el);
+    commit([...ev, ...g.filter(x => x.type !== 'grant'), ...E.rollover(s)], el);
   },
 };
 
 // ---------- forms ----------
+// Hours and minutes from a pair of fields; null when both are empty
+const readDur = (f, id) => { const h = f[id + 'h'].value, m = f[id + 'm'].value; return h === '' && m === '' ? null : Math.min(1440, (+h || 0) * 60 + (+m || 0)); };
+
 const FORMS = {
-  'ob-1': (f) => { ob.name = f.name.value; ob.buddy = f.buddy.value; ob.why = f.why.value; ob.step = 2; render(); window.scrollTo(0, 0); },
+  screen: (f) => {
+    const min = readDur(f, 'sc'), goal = readDur(f, 'sg'), y = E.addDays(E.today(), -1);
+    if (goal) s.screen.goal = goal;
+    closeSheet();
+    commit(min == null ? [] : E.logScreen(s, y, min), null, [y]);
+    if (min == null) toast({ title: 'Goal saved', tone: 'good', ic: 'phone' });
+  },
+  challenge: (f) => { const d = ui.draft; const app = f.app?.value.trim() || ''; closeSheet(); commit(E.startChallenge(s, d.rule, d.len, app)); },
+  menu: (f) => {
+    const name = f.name.value.trim();
+    if (!name) return;
+    s.menu.push({ id: E.uid(), name, cat: f.cat.value });
+    commit(); redrawSheet(V.menuSheet(s)); $('mn-name').focus();
+  },
+  'ob-1': (f) => { ob.name = f.name.value; ob.why = f.why.value; ob.step = 2; render(); window.scrollTo(0, 0); },
   'ob-2': (f) => { ob.wake = f.wake.value || ob.wake; ob.sleep = f.sleep.value || ob.sleep; ob.step = 3; render(); window.scrollTo(0, 0); },
-  'ob-4': (f) => { ob.picks.forEach((id, i) => { ob.anchors[id] = f['a' + i].value.trim(); }); ob.step = 5; render(); },
+  'ob-4': (f) => { ob.picks.forEach((id, i) => { ob.anchors[id] = f['a' + i].value.trim(); }); ob.step = 5; render(); window.scrollTo(0, 0); },
+  'ob-5': (f) => { ob.base = readDur(f, 'ob'); ob.step = 6; render(); window.scrollTo(0, 0); },
   quest: (f) => {
     const d = ui.draft;
     const data = { name: f.name.value.trim(), min: f.min.value.trim(), anchor: f.anchor.value.trim(), keystone: f.keystone.checked, stat: d.stat, tier: d.tier, slot: d.slot, days: d.days };
@@ -337,7 +453,6 @@ const FORMS = {
   settings: (f) => {
     s.player.name = f.name.value.trim() || s.player.name;
     s.player.why = f.why.value.trim();
-    s.player.buddy = f.buddy.value.trim() || 'Onyx';
     s.player.wake = f.wake.value || s.player.wake;
     s.player.sleep = f.sleep.value || s.player.sleep;
     s.settings.sound = f.sound.checked;
@@ -365,19 +480,39 @@ function wire() {
     e.preventDefault();
     FORMS[f.dataset.form]?.(f);
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('sheet-root').innerHTML) closeSheet(); });
-  addEventListener('hashchange', () => { if (mode === 'game' && s?.onboarded) { render(); $('main').focus({ preventScroll: true }); window.scrollTo(0, 0); } });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && $('sheet-root').innerHTML) closeSheet();
+    const bar = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('.chart .col');
+    if (bar) { e.preventDefault(); const id = bar.dataset.id; ACTIONS.bar(bar); document.querySelector(`.chart [data-id="${id}"]`)?.focus(); }
+  });
+  // Hovering a column reads it out, like a tooltip
+  document.addEventListener('pointerover', e => { const c = e.pointerType === 'mouse' && e.target.closest('.chart .col'); if (c && ui.bar !== c.dataset.id) ACTIONS.bar(c); });
+  addEventListener('hashchange', () => { if (mode === 'game' && s?.onboarded) { shortcut(); render(); $('main').focus({ preventScroll: true }); window.scrollTo(0, 0); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(true); });
+}
+
+// The home-screen shortcut goes straight to the pause
+function shortcut() {
+  if (location.hash !== '#urge') return;
+  history.replaceState(null, '', '#unplug');
+  openUrge();
 }
 
 let lastDay = null;
 function tick(force) {
   if (!s?.onboarded) return;
+  countSpent();
   const t = E.today();
   if (force || t !== lastDay) {
+    if (t !== lastDay) loadSpent();
     lastDay = t;
     const ev = E.rollover(s);
     if (ev.length) commit(ev);
+  }
+  if (s.expedition) {
+    const left = s.expedition.ends - Date.now(), el = $('exp-time');
+    if (el && left > 0) el.textContent = V.clock(left);
+    else if (left <= 0 && !s.expedition.rung) { s.expedition.rung = true; play('bell'); commit([]); }
   }
   if (s.dungeon) {
     const ev = E.dungeonTick(s);
@@ -392,15 +527,9 @@ function updateGate() {
   if (!g || !el) return;
   const left = Math.max(0, g.ends - Date.now());
   el.textContent = V.clock(left);
-  // redraw the ticks only when another tick lights up
+  // the light climbs a little every second
   const total = g.ends - g.start;
-  const prog = g.phase === 'focus' ? 1 - left / total : left / total;
-  const lit = Math.round(prog * 12);
-  const wrap = $('gate-live');
-  if (wrap && wrap.dataset.lit !== String(lit)) {
-    wrap.dataset.lit = lit;
-    render();
-  }
+  if (g.phase === 'focus') $('gate-live')?.style.setProperty('--p', `${((1 - left / total) * 100).toFixed(2)}%`);
 }
 
 // ---------- boot ----------
@@ -436,9 +565,11 @@ function enterGame(state) {
   if (s.onboarded) {
     const ev = E.rollover(s);
     lastDay = E.today();
+    loadSpent();
     Store.save(s, [E.today()]);
     render();
     setTimeout(() => feedback(ev), 400);
+    shortcut();
   } else render();
 }
 

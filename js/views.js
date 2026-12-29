@@ -1,22 +1,24 @@
 // Screens as HTML strings. Events are wired in app.js through data-act attributes.
-import { STATS, TIERS, SLOTS, RANKS, PACKS, TITLES, DUNGEON_PRESETS, REVIEW_PROMPTS, ANCHORS, RULES, ALLIES, RARITY, BOSSES, BOND_STEPS, RAID } from './data.js';
+import { STATS, TIERS, SLOTS, RANKS, PACKS, TITLES, DUNGEON_PRESETS, REVIEW_PROMPTS, ANCHORS, RULES, PLACES, UNPLUG } from './data.js';
 import * as E from './engine.js';
-import { icon, gadget, tabIcon, buddy, hero, heroFace, clearing, item, badge, coin, flower, plot, cave, radar, awning, ally, bossArt, STAT_COLOR } from './art.js';
-import { esc } from './fx.js';
+import { icon, gadget, tabIcon, item, badge, coin, flower, plot, radar, awning, STAT_COLOR } from './art.js';
+import { view } from './places.js';
+import { esc, statName, fmtDate, shortDate, n, titleName, clock, dur, plural } from './ui.js';
+import { nowPlace, journeyStrip } from './world.js';
+import { realStrip, durFields, ideaChoices, WHERE } from './unplug.js';
 
-const statName = id => STATS.find(s => s.id === id)?.name || id;
-const fmtDate = k => E.parseKey(k).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-const shortDate = k => E.parseKey(k).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-const n = v => Number(v || 0).toLocaleString();
-const buddyName = s => s.player.buddy || 'Onyx';
+export { world, placeSheet, postcard, trekArt } from './world.js';
+export { unplug, urgeFlow, reportSheet, challengeSheet, screenSheet, menuSheet, suggestions } from './unplug.js';
+export { clock };
 
 export const TABS = [
   { id: 'today', name: 'Quests' },
+  { id: 'unplug', name: 'Unplug' },
   { id: 'dungeon', name: 'Dungeon' },
-  { id: 'party', name: 'Party' },
+  { id: 'world', name: 'World' },
   { id: 'status', name: 'Status' },
   { id: 'shop', name: 'Shop' },
-  { id: 'review', name: 'Review' },
+  { id: 'review', name: 'Review', wide: true }, // phones reach it from Quests
 ];
 
 function xpBar(s) {
@@ -35,35 +37,35 @@ function streakChip(s) {
   return `<span class="chip fire ${w ? 'wounded' : ''}" title="${w ? 'Streak hurt: clear today to heal it' : 'Day streak'}">${icon('flame')}<span>${st}</span><span class="sr">day streak${w ? ', hurt' : ''}</span></span>`;
 }
 const goldChip = s => `<span class="chip gold" title="Gold">${coin(20)}<span>${n(s.gold)}</span><span class="sr">Gold</span></span>`;
-const titleName = s => TITLES.find(t => t.id === s.title)?.name || 'No title yet';
 
-// What the buddy says, and how it feels about today
-export function mood(s) {
+// One line from the System about today
+export function line(s) {
   const k = E.today();
   const d = s.days[k] || { done: {}, rest: false };
   const list = E.scheduled(s, k);
   const left = list.filter(q => !d.done[q.id]).length;
   const h = new Date().getHours();
   const name = esc(s.player.name || 'friend');
-  if (s.penalty) return { mood: 'worried', line: `Quests were missed yesterday. Clear the <b>penalty quest</b> to reopen the shop.` };
-  if (s.comeback) return { mood: 'cheer', line: `You're back, ${name}. Nothing was lost. Your first quest today earns bonus XP.` };
-  if (d.rest) return { mood: 'sleep', line: `Rest day. Recovery is part of the training.` };
-  if (list.length && !left) return { mood: 'cheer', line: `All quests cleared. The day is yours.` };
-  if (s.streak.wounded) return { mood: 'worried', line: `Your streak is wounded. Clear every quest today to heal it.` };
-  if (!list.length) return { mood: 'happy', line: `No quests yet, ${name}. Add one small habit to begin.` };
+  const place = nowPlace(s);
+  if (s.penalty) return `Quests were missed yesterday. Clear the <b>penalty quest</b> to reopen the shop.`;
+  if (s.comeback) return `You're back, ${name}. Nothing was lost. Your first quest today earns bonus XP.`;
+  if (d.rest) return `Rest day. Recovery is part of the training.`;
+  if (list.length && !left) return `All quests cleared. The day is yours.`;
+  if (s.streak.wounded) return `Your streak is wounded. Clear every quest today to heal it.`;
+  if (!list.length) return `No quests yet, ${name}. Add one small habit to begin.`;
   if (left === list.length) {
-    if (h < 12) return { mood: 'happy', line: `Morning, ${name}. Start with the easiest quest and build from there.` };
-    if (h >= 19) return { mood: 'worried', line: `The day is almost over. A 2-minute version still keeps your streak.` };
-    return { mood: 'happy', line: `Ready, ${name}. One quest at a time.` };
+    if (h < 12) return `Morning, ${name}. ${s.world.at ? `You wake up at ${place.name}. ` : ''}Start with the easiest quest.`;
+    if (h >= 19) return `The day is almost over. A 2-minute version still keeps your streak.`;
+    return `Ready, ${name}. One quest at a time.`;
   }
-  if (h >= 20) return { mood: 'happy', line: `<b>${left} left.</b> Tiny versions count. Finish, then rest.` };
-  return { mood: 'happy', line: `Good progress. <b>${left} quest${left > 1 ? 's' : ''} remain${left > 1 ? '' : 's'}.</b>` };
+  if (h >= 20) return `<b>${left} left.</b> Tiny versions count. Finish, then rest.`;
+  return `Good progress. <b>${left} quest${left > 1 ? 's' : ''} remain${left > 1 ? '' : 's'}.</b>`;
 }
 
 export function hud(s) {
   const rank = E.rankOf(s);
   return `<div class="hud">
-    <a class="avatar" href="#status" aria-label="Open status">${heroFace(s.rank)}</a>
+    <a class="avatar" href="#status" aria-label="Open status">${badge(s.rank, 36)}</a>
     <div>
       <div class="hud-name"><b>${esc(s.player.name || 'Player')}</b><span>${esc(titleName(s))}</span></div>
       ${xpBar(s)}
@@ -73,22 +75,22 @@ export function hud(s) {
 }
 
 export function tabs(route, s) {
-  return `<div class="tabs">${TABS.map(t => tabLink(t, route, s)).join('')}</div>`;
+  return `<div class="tabs">${TABS.filter(t => !t.wide).map(t => tabLink(t, route, s)).join('')}</div>`;
 }
 function tabLink(t, route, s) {
-  const dot = (t.id === 'today' && s.penalty) || (t.id === 'status' && E.examReady(s)) || (t.id === 'party' && s.party.length < E.partySlots(s) && Object.keys(s.allies).length > s.party.length);
+  const dot = (t.id === 'today' && s.penalty) || (t.id === 'status' && E.examReady(s)) || (t.id === 'unplug' && (E.chestInfo(s).ready || (s.expedition && s.expedition.ends <= Date.now())));
   return `<a class="tab" href="#${t.id}" ${route === t.id ? 'aria-current="page"' : ''}>${tabIcon(t.id, s.rank)}<span>${t.name}</span>${dot ? '<i class="badge-dot" aria-label="needs attention"></i>' : ''}</a>`;
 }
 
 function heroCard(s, big) {
   const rank = E.rankOf(s);
   const nx = E.nextRank(s);
-  const m = mood(s);
+  const p = nowPlace(s), here = s.world.at === p.id || !!s.world.done[p.id];
   return `<section class="win hero">
-      <div class="scene-box">${clearing(s.rank, { mood: m.mood === 'cheer' ? 'cheer' : 'idle', buddyMood: m.mood === 'happy' ? 'idle' : m.mood, ally: s.party[0] || null })}</div>
+      <a class="scene-box" href="#world" aria-label="${here ? 'You are at' : 'Next stop:'} ${esc(p.name)}. Open the world.">${view(p.id, { dim: !here })}<span class="place-tag">${icon(here ? 'pin' : 'lock')}${esc(p.name)}</span></a>
       <div class="hero-name">${esc(s.player.name || 'Player')}</div>
       ${big ? `<button class="title-btn" data-act="titles-jump">${esc(titleName(s))}</button>` : ''}
-      <div class="rankline">${badge(s.rank, 50)}<div class="rank-text"><b>${rank.id}-Rank ${rank.name}</b><span class="muted">${big ? (nx ? `Next rank at level ${nx.level}` : 'Highest rank') : `with ${esc(buddyName(s))}`}</span></div></div>
+      <div class="rankline">${badge(s.rank, 50)}<div class="rank-text"><b>${rank.id}-Rank ${rank.name}</b><span class="muted">${big ? (nx ? `Next rank at level ${nx.level}` : 'Highest rank') : `${esc(titleName(s))}`}</span></div></div>
       ${xpBar(s)}
       ${big ? `<p class="note">${n(s.xp)} XP earned in total</p>${s.player.why ? `<p class="note">Working toward: <b style="color:var(--ink)">${esc(s.player.why)}</b></p>` : ''}<div class="row"><button class="btn small" data-act="settings">${icon('gear')}Settings</button></div>`
       : `<div class="row" style="justify-content:center;gap:18px">${goldChip(s)}${streakChip(s)}<span class="chip shield" title="Streak shields">${icon('shield')}<span>${s.streak.shields}</span><span class="sr">streak shields</span></span></div>`}
@@ -128,6 +130,16 @@ function questRow(s, q, d, just) {
   </li>`;
 }
 
+// Nothing left to do here: send the player back to their life
+function doneCard(s, ui) {
+  const spent = Math.floor((ui.spent || 0) / 60);
+  return `<section class="win good done-card">
+      <div class="win-h">${icon('check')}<h2>Done for today</h2></div>
+      <p>Every quest is cleared. Close the app and go live the rest of your day.</p>
+      <p class="note">${spent < 1 ? 'Less than a minute' : plural(spent, 'minute')} in The System so far${spent < UNPLUG.appGoalMin ? '. That is how it should be.' : '. The world outside is better.'}</p>
+    </section>`;
+}
+
 const SLOT_IC = { morning: 'sun', day: 'map', evening: 'rest' };
 
 export function today(s, ui = {}) {
@@ -136,7 +148,7 @@ export function today(s, ui = {}) {
   const list = E.scheduled(s, k);
   const done = list.filter(q => d.done[q.id]).length;
   const nx = E.nextRank(s);
-  const m = mood(s);
+  const all = list.length > 0 && done === list.length;
   const banners = [];
 
   if (s.penalty) banners.push(`<section class="win danger banner" aria-label="Penalty quest">
@@ -167,23 +179,29 @@ export function today(s, ui = {}) {
   }).join('');
 
   return `<header class="page-h">
-      <div class="dialog"><span class="portrait">${buddy(s.rank, { size: 60, mood: m.mood, label: buddyName(s) })}</span><div><span class="who">${esc(buddyName(s))}</span><p>${m.line}</p></div></div>
-      <div class="row"><div><p class="date">${fmtDate(k)}</p><h1>${list.length && done === list.length ? 'All quests cleared' : 'Daily quests'}</h1></div>${flower(done, list.length)}</div>
+      <div class="row"><div><p class="date">${fmtDate(k)}</p><h1>${all ? 'Day cleared' : 'Daily quests'}</h1></div>${flower(done, list.length)}</div>
+      <p class="says">${icon('compass')}<span>${line(s)}</span></p>
     </header>
     ${banners.join('')}
-    ${raidStrip(s, ui.just)}
+    ${all ? doneCard(s, ui) : ''}
+    ${journeyStrip(s)}
     ${list.length ? slots + (!d.one ? `<p class="page-note">Tap the star on your most important quest. Today's ONE Thing earns 1.5× XP.</p>` : '')
-      : `<section class="win empty">${hero(s.rank, { size: 96 })}<h2>No quests for today</h2><p class="muted">Add a habit you want to build. Start small: a 2-minute version always counts.</p><button class="btn primary" data-act="new-quest">${icon('plus')}Add a quest</button></section>`}
+      : `<section class="win empty">${item('INT', 72)}<h2>No quests for today</h2><p class="muted">Add a habit you want to build. Start small: a 2-minute version always counts.</p><button class="btn primary" data-act="new-quest">${icon('plus')}Add a quest</button></section>`}
+    <h2 class="slot-h">${icon('sprout')}Off the screen</h2>
+    ${realStrip(s)}
+    <button class="btn wide" data-act="urge">${icon('hand')}I want to scroll</button>
     <div class="actions">
+      <a class="btn" href="#review">${icon('review')}${d.review ? 'Edit review' : 'Evening review'}</a>
       <button class="btn" data-act="new-quest">${icon('plus')}Add quest</button>
       ${d.rest ? '' : `<button class="btn" data-act="rest-on" ${E.restLeft(s) ? '' : 'disabled'}>${icon('rest')}Rest day (${E.restLeft(s)} left)</button>`}
     </div>`;
 }
 
 // ---------- Dungeon ----------
-export const clock = ms => {
-  const t = Math.ceil(ms / 1000), m = Math.floor(t / 60), sec = t % 60;
-  return `${m}:${String(sec).padStart(2, '0')}`;
+// The place you are at, lit from the ground up as the minutes pass
+const lightUp = (s, f) => {
+  const p = nowPlace(s);
+  return `<div class="lightup" id="gate-live" style="--p:${(f * 100).toFixed(2)}%">${view(p.id, { dim: true })}${view(p.id, { label: p.name, cls: 'lit' })}<i></i></div>`;
 };
 
 export function dungeon(s, ui = {}) {
@@ -198,10 +216,10 @@ export function dungeon(s, ui = {}) {
     const prog = g.phase === 'focus' ? 1 - left / total : 1;
     const link = g.link ? s.quests.find(q => q.id === g.link) : null;
     const focus = g.phase === 'focus';
-    return `<header class="page-h"><p class="date">${focus ? `${g.focus}-minute dungeon` : 'Break time'}</p><h1>${focus ? 'Exploring the temple' : 'Dungeon cleared'}</h1></header>
+    return `<header class="page-h"><p class="date">${focus ? `${g.focus}-minute dungeon` : 'Break time'}</p><h1>${focus ? `Focus at ${esc(nowPlace(s).name)}` : 'Dungeon cleared'}</h1></header>
     <section class="dungeon">
-      <div class="win temple-box"><div class="inner" id="gate-live">${cave(prog, focus ? 'focus' : 'rest', s.rank)}</div></div>
-      <div class="timer"><b class="num" id="gate-time">${clock(left)}</b><span>${focus ? 'The glyphs light up as you focus' : 'Break left'}</span></div>
+      <div class="win temple-box">${lightUp(s, prog)}</div>
+      <div class="timer"><b class="num" id="gate-time">${clock(left)}</b><span>${focus ? 'The light returns as you focus' : 'Break left'}</span></div>
       ${link ? `<p class="page-note">Clearing this dungeon also completes <b>${esc(link.name)}</b>.</p>` : ''}
       <p class="page-note" style="max-width:40ch">${focus ? 'Phone in another room. One task only. Leaving early means no XP for this run.' : 'Stand up, drink water, look out a window. Skip the phone so the break really recharges you.'}</p>
       <button class="btn ${focus ? 'danger' : 'good'}" data-act="leave">${icon(focus ? 'door' : 'check')}${focus ? 'Leave dungeon' : 'End break'}</button>
@@ -211,7 +229,8 @@ export function dungeon(s, ui = {}) {
   const open = E.scheduled(s, k).filter(q => !s.days[k]?.done[q.id]);
   return `<header class="page-h"><p class="date">Focus timer</p><h1>Enter a dungeon</h1></header>
   <section class="dungeon">
-    <div class="win temple-box"><div class="inner">${cave(0, 'idle', s.rank)}</div></div>
+    ${s.expedition ? '<p class="page-note">You are on an offline expedition. Finish it first on the Unplug screen.</p>' : ''}
+    <div class="win temple-box">${lightUp(s, 0)}</div>
     <div class="timer"><b class="num">${pick.focus}:00</b><span>then a ${pick.rest}-minute break</span></div>
     <div class="presets" role="group" aria-label="Dungeon length">
       ${DUNGEON_PRESETS.map(p => `<button class="preset" data-act="preset" data-id="${p.id}" aria-pressed="${p.id === pick.id}"><b>${p.focus}</b><span>${p.name}</span></button>`).join('')}
@@ -221,7 +240,7 @@ export function dungeon(s, ui = {}) {
         <select id="dg-link"><option value="">No quest: just focus</option>${open.map(q => `<option value="${q.id}">${esc(q.name)}</option>`).join('')}</select>
         <small>Clearing the dungeon also completes that quest.</small>
       </label>
-      <button class="btn primary wide" data-act="enter">${icon('dungeon')}Enter the temple</button>
+      <button class="btn primary wide" data-act="enter" ${s.expedition ? 'disabled' : ''}>${icon('dungeon')}Start focusing</button>
     </div>
     <div class="figures three" style="width:100%">
       <div class="fig"><b class="num">${mins}</b><span>minutes focused today</span></div>
@@ -281,117 +300,7 @@ export function status(s) {
     <section class="win">
       <div class="win-h">${icon('map')}<h2>Explorer ranks</h2></div>
       <div class="stat-list">${RANKS.map(r => `<div class="stat-row" style="opacity:${E.rankIndex(r.id) <= E.rankIndex(s.rank) ? 1 : .6}">${badge(r.id, 40)}<div><b>${r.id}-Rank ${r.name}</b><span>${r.exam ? `From level ${r.level}, then pass a ${r.exam.len}-day exam` : 'Where every explorer starts'}</span></div><span>${r.id === s.rank ? '<span class="tag green">Now</span>' : ''}</span></div>`).join('')}</div>
-      <p class="note" style="margin-top:10px">Level ${L.level} now. Your gear upgrades with each rank. XP and stats are never taken away.</p>
-    </section>`;
-}
-
-// ---------- Party: weekly raid and allies ----------
-const allyOf = id => ALLIES.find(a => a.id === id);
-const pct = v => `${Math.round(v * 100)}%`;
-function perkText(a, bond) {
-  const v = E.perkValue(a, bond);
-  switch (a.perk.kind) {
-    case 'stat': return `+${pct(v)} XP on ${a.perk.stats.map(statName).join(' and ')} quests`;
-    case 'gold': return `+${pct(v)} Gold from quests`;
-    case 'shield': return `Holds ${v} extra streak shield (${RULES.shieldMax + v} in total)`;
-    case 'all': return `+${pct(v)} XP on every quest`;
-    default: return '';
-  }
-}
-function unlockText(a) {
-  const u = a.unlock;
-  switch (u.type) {
-    case 'quests': return `Complete ${u.n} quests`;
-    case 'reviews': return `Write ${u.n} evening reviews`;
-    case 'streak': return `Reach a ${u.n}-day streak`;
-    case 'dungeonMin': return `Spend ${u.n} minutes in the dungeon`;
-    case 'cleared': return `Fully clear ${u.n} days`;
-    case 'rank': return `Reach ${u.rank}-rank (${RANKS.find(r => r.id === u.rank).name})`;
-    case 'level': return `Reach level ${u.n}`;
-    default: return '';
-  }
-}
-function bondBar(bond) {
-  const L = E.bondLevel(bond);
-  const lo = BOND_STEPS[L - 1], hi = BOND_STEPS[L];
-  const fill = hi ? ((bond - lo) / (hi - lo)) * 100 : 100;
-  return `<div class="bond"><span>Bond ${L}</span><div class="bar lav"><i style="width:${fill}%"></i></div><span class="muted">${hi ? `${bond}/${hi}` : 'Max'}</span></div>`;
-}
-const rarityTag = a => `<span class="tag rarity" style="--rc:${RARITY[a.rarity].color}">${RARITY[a.rarity].name}</span>`;
-
-export function raidStrip(s, just) {
-  const b = E.bossOf(s);
-  if (!b) return '';
-  const r = s.raid;
-  const left = E.raidLeft(s);
-  return `<a class="win raid-strip ${r.won ? 'good' : ''} ${just && !r.won ? 'hit' : ''}" href="#party" style="--bc:${b.color}">
-    ${bossArt(b.id, { size: 56, beaten: r.won, label: b.name })}
-    <div><b>${r.won ? `${esc(b.name)} defeated` : `Raid: ${esc(b.name)}`}</b>
-      <div class="hp"><i style="width:${(left / r.hp) * 100}%"></i></div>
-      <span class="muted">${r.won ? 'Chest claimed. A new boss arrives on Monday.' : `${n(left)} HP left. Your XP is your damage.`}</span></div>
-  </a>`;
-}
-
-export function party(s, ui = {}) {
-  const b = E.bossOf(s);
-  const r = s.raid;
-  const days = E.raidDaysLeft();
-  const slots = E.partySlots(s);
-  const owned = ALLIES.filter(a => s.allies[a.id]);
-  const left = E.raidLeft(s);
-  const raid = b ? `<section class="win raid ${r.won ? 'good' : 'danger'}" style="--bc:${b.color}">
-      <div class="win-h">${icon('crown')}<h2>Weekly raid</h2><span class="tag ${r.won ? 'green' : 'amber'}">${r.won ? 'Cleared' : `${days} day${days === 1 ? '' : 's'} left`}</span></div>
-      <div class="raid-stage ${ui.hit ? 'hit' : ''}">${bossArt(b.id, { size: 190, beaten: r.won, label: b.name })}</div>
-      <h3 class="boss-name">${esc(b.name)}</h3>
-      <p class="boss-kind">${esc(b.kind)}</p>
-      <div class="hp big" role="img" aria-label="${n(left)} of ${n(r.hp)} HP left"><i style="width:${(left / r.hp) * 100}%"></i><span>${n(left)} / ${n(r.hp)} HP</span></div>
-      <p class="note">${r.won
-        ? `Defeated. You earned ${n(r.reward?.gold || 0)} Gold${r.reward?.party.length ? ` and ${r.reward.party.map(id => allyOf(id)?.name).join(' and ')} gained ${RAID.bond} bond` : ''}. A new boss arrives on Monday.`
-        : `${esc(b.about)} Every XP you earn this week deals one point of damage. Clearing about 70% of your quests is enough to win.`}</p>
-      ${s.trophies.length ? `<p class="note">Bosses defeated so far: <b style="color:var(--gold)">${s.trophies.length}</b></p>` : ''}
-    </section>` : '';
-
-  const members = Array.from({ length: slots }, (_, i) => {
-    const a = allyOf(s.party[i]);
-    if (!a) return `<div class="member empty"><span class="slot-art">${icon('plus')}</span><div><b>Empty slot</b><span class="muted">${owned.length > s.party.length ? 'Pick an ally below.' : 'Unlock an ally to fill it.'}</span></div></div>`;
-    const mine = s.allies[a.id];
-    return `<div class="member" style="--rc:${RARITY[a.rarity].color}">${ally(a.id, { size: 72, label: a.name })}
-      <div><b>${esc(a.name)} <span class="role">${esc(a.role)}</span></b><span class="perk">${perkText(a, mine.bond)}</span>${bondBar(mine.bond)}</div>
-      <button class="btn small leave" data-act="party-leave" data-id="${a.id}" aria-label="Remove ${esc(a.name)} from your party" title="Remove from party">${icon('x')}</button></div>`;
-  }).join('');
-
-  const roster = ALLIES.map(a => {
-    const mine = s.allies[a.id];
-    const inParty = s.party.includes(a.id);
-    if (!mine) {
-      const p = E.allyProgress(s, a);
-      return `<div class="ally-card locked" style="--rc:${RARITY[a.rarity].color}">
-        ${ally(a.id, { size: 76, locked: true })}
-        <b>${esc(a.name)}</b><span class="role">${esc(a.role)}</span>${rarityTag(a)}
-        <span class="how">${icon('lock')}${unlockText(a)}</span>
-        <div class="bar"><i style="width:${Math.min(100, (p.have / p.need) * 100)}%"></i></div>
-        <span class="muted small">${a.unlock.type === 'rank' ? `You are ${s.rank}-rank now` : `${n(Math.min(p.have, p.need))} / ${n(p.need)}`}</span>
-      </div>`;
-    }
-    return `<div class="ally-card ${inParty ? 'active' : ''}" style="--rc:${RARITY[a.rarity].color}">
-      ${ally(a.id, { size: 76, label: a.name })}
-      <b>${esc(a.name)}</b><span class="role">${esc(a.role)}</span>${rarityTag(a)}
-      <p class="about">${esc(a.about)}</p>
-      <span class="perk">${perkText(a, mine.bond)}</span>
-      ${inParty ? '<span class="tag green">In your party</span>' : `<button class="btn small ${s.party.length < slots ? 'good' : ''}" data-act="party-join" data-id="${a.id}">${s.party.length < slots ? 'Add to party' : 'Swap in'}</button>`}
-    </div>`;
-  }).join('');
-
-  return `<header class="page-h"><p class="date">Allies and raids</p><h1>Party</h1></header>
-    ${raid}
-    <section class="win">
-      <div class="win-h">${icon('shield')}<h2>Your party</h2><span class="tag">${s.party.length} of ${slots}</span></div>
-      <div class="members">${members}</div>
-      <p class="note">Allies in your party give their perk and grow their bond with every quest you clear. Higher bond makes the perk stronger.${slots < 2 ? ' A second slot opens at B-rank.' : ''}</p>
-    </section>
-    <section class="win">
-      <div class="win-h">${icon('star')}<h2>Allies</h2><span class="tag purple">${owned.length} of ${ALLIES.length}</span></div>
-      <div class="roster">${roster}</div>
+      <p class="note" style="margin-top:10px">Level ${L.level} now. XP and stats are never taken away.</p>
     </section>`;
 }
 
@@ -422,6 +331,11 @@ export function shop(s) {
 }
 
 // ---------- Review ----------
+function realLine(s, k) {
+  const off = E.offlineToday(s, k), u = E.urgesToday(s, k), b = Object.keys(s.days[k]?.bounties || {}).length;
+  const bits = [off && `${dur(off)} offline`, u && `${plural(u, 'scroll')} skipped`, b && `${plural(b, 'real-life bounty', 'real-life bounties')} done`].filter(Boolean);
+  return bits.length ? `<p class="note" style="margin-top:12px">${icon('sprout')} In real life: ${bits.join(', ')}.</p>` : '';
+}
 export function review(s) {
   const k = E.today();
   const d = s.days[k] || { done: {}, dungeons: [], xp: 0 };
@@ -438,6 +352,7 @@ export function review(s) {
       <div class="fig"><b class="num">${done}/${list.length}</b><span>quests done</span></div>
       <div class="fig"><b class="num">${mins}</b><span>focus minutes</span></div>
     </div>
+    ${realLine(s, k)}
     <p class="note" style="margin-top:12px;color:var(--ink)">${done === list.length && list.length ? 'Every quest cleared today. That is how strength is built.' : done ? `You showed up today: ${done} quest${done > 1 ? 's' : ''} done. Tomorrow is a fresh start.` : 'A slow day still teaches you something. Write down what got in the way.'}</p>
   </section>
   <form class="win" data-form="review">
@@ -455,19 +370,18 @@ export function review(s) {
 
 // ---------- Onboarding ----------
 export function onboarding(ob) {
-  const steps = 5;
+  const steps = 6;
   const bar = `<div class="ob-progress" aria-label="Step ${ob.step} of ${steps}">${Array.from({ length: steps }, (_, i) => `<i class="${i < ob.step ? 'on' : ''}"></i>`).join('')}</div>`;
   if (ob.step === 0) return `<section class="ob-step ob-intro">
-      <div class="duo">${hero('E', { size: 170, label: 'A hooded ranger' })}${buddy('E', { size: 120, label: 'A black panther' })}</div>
-      <h1>A new System has chosen you</h1>
-      <p class="lead">Your real habits become quests. Clear them to earn XP and Gold, build seven stats and rise from <b>Wanderer</b> to <b>Legend</b>.</p>
+      <canvas id="globe" class="intro-globe" role="img" aria-label="A turning globe with ${PLACES.length} places to unlock"></canvas>
+      <h1>Level up your life. Unlock the world.</h1>
+      <p class="lead">Your real habits become quests. Each level opens a new place, from <b>Stonehenge</b> to the pyramids, Everest and lost <b>Atlantis</b>.</p>
       <button class="btn primary" data-act="ob-next" style="min-width:240px">Begin</button>
     </section>`;
   if (ob.step === 1) return `<form class="ob-step" data-form="ob-1">${bar}
       <h1>Who are you?</h1>
       <div class="win ob-card">
         <label class="field"><span>Your name</span><input type="text" id="ob-name" name="name" maxlength="24" required value="${esc(ob.name)}" autocomplete="nickname"></label>
-        <label class="field"><span>Name your panther</span><input type="text" id="ob-buddy" name="buddy" maxlength="16" value="${esc(ob.buddy)}" placeholder="Onyx"><small>Your companion. It tracks your progress and tells you what to do.</small></label>
         <label class="field"><span>What are you working toward right now?</span><textarea id="ob-why" name="why" maxlength="140" rows="3" placeholder="For example: finish my ML project and get fit before summer">${esc(ob.why)}</textarea><small>Your why. I'll remind you of it when motivation is low.</small></label>
       </div>
       <div class="sticky-go"><button class="btn primary" type="submit">Next</button></div>
@@ -506,8 +420,17 @@ export function onboarding(ob) {
       <div class="sticky-go"><button class="btn" type="button" data-act="ob-back">Back</button><button class="btn primary" type="submit">Next</button></div>
     </form>`;
   }
+  if (ob.step === 5) return `<form class="ob-step" data-form="ob-5">${bar}
+      <h1>Get your time back</h1>
+      <p class="lead">When you want to scroll, I'll offer you something from your own list instead.</p>
+      <div class="win ob-card">
+        <div class="field"><span>Screen time on a normal day (optional)</span>${durFields('ob', ob.base)}<small>${WHERE} A rough guess is fine.</small></div>
+      </div>
+      <div class="win ob-card"><div class="field"><span>What do you like doing away from a screen?</span><small>Pick at least three.</small>${ideaChoices((_, i) => ob.menu.includes(i), 'ob-menu')}</div></div>
+      <div class="sticky-go"><button class="btn" type="button" data-act="ob-back">Back</button><button class="btn primary" type="submit" ${ob.menu.length >= 3 ? '' : 'disabled'}>Next (${ob.menu.length})</button></div>
+    </form>`;
   return `<section class="ob-step ob-intro">${bar}
-      <div class="duo">${hero('E', { size: 150 })}${buddy('E', { size: 104 })}</div>
+      <figure class="postcard">${view('stonehenge', { label: 'Stonehenge at sunrise' })}<figcaption>Stop 1: Stonehenge</figcaption></figure>
       <h1>Your first quest</h1>
       <p class="lead">Drink a glass of water. Do it right now, then tap the button.</p>
       <button class="btn primary" data-act="ob-finish" style="min-width:240px">${icon('check')}Done, I drank it</button>
@@ -557,7 +480,7 @@ export function itemSheet(it) {
 export function leaveSheet(s) {
   return `<div class="stack">
     <div class="sheet-h"><h2>Leave the dungeon?</h2><button type="button" class="icon-btn" data-act="close" aria-label="Close">${icon('x')}</button></div>
-    <div class="dialog"><span class="portrait">${buddy(s.rank, { size: 60, mood: 'worried' })}</span><div><span class="who">${esc(buddyName(s))}</span><p>Leave now and this run earns no XP. What pulled you out? Knowing helps next time.</p></div></div>
+    <p>Leave now and this run earns no XP. What pulled you out? Knowing helps next time.</p>
     <div class="choices" role="group">${['Phone', 'Got tired', 'Interrupted', 'Lost interest', 'Other'].map(r => `<button type="button" class="choice" data-act="leave-reason" data-id="${r}">${r}</button>`).join('')}</div>
     <button class="btn primary" data-act="close">Stay and keep going</button>
   </div>`;
@@ -570,9 +493,9 @@ const googleBtn = (busy = false) => `<button type="button" class="gsi" data-act=
 
 export function signIn(a = {}) {
   return `<section class="ob-step ob-intro signin">
-      <div class="duo">${hero('S', { size: 170, label: 'A hooded ranger in legend gear' })}${buddy('S', { size: 120, label: 'A black panther' })}</div>
+      <canvas id="globe" class="intro-globe" role="img" aria-label="A turning globe"></canvas>
       <h1>The System</h1>
-      <p class="lead">Turn your real habits into quests. Sign in to keep your progress safe and pick it up on any device.</p>
+      <p class="lead">Turn your real habits into quests and travel the world as you level up. Sign in to keep your progress safe and pick it up on any device.</p>
       ${a.error ? `<p class="auth-error" role="alert">${esc(a.error)}</p>` : ''}
       ${a.retry ? '<button type="button" class="btn primary" data-act="retry-load" style="min-width:260px">Try again</button>' : ''}
       ${googleBtn(a.busy)}
@@ -595,10 +518,7 @@ function accountBlock(acct, sync) {
 export function settingsSheet(s, sync, acct = { kind: 'local' }) {
   return `<form data-form="settings">
     <div class="sheet-h"><h2>Settings</h2><button type="button" class="icon-btn" data-act="close" aria-label="Close">${icon('x')}</button></div>
-    <div class="row" style="flex-wrap:nowrap">
-      <label class="field"><span>Your name</span><input type="text" id="st-name" name="name" maxlength="24" value="${esc(s.player.name)}"></label>
-      <label class="field"><span>Panther's name</span><input type="text" id="st-buddy" name="buddy" maxlength="16" value="${esc(buddyName(s))}"></label>
-    </div>
+    <label class="field"><span>Your name</span><input type="text" id="st-name" name="name" maxlength="24" value="${esc(s.player.name)}"></label>
     <label class="field"><span>Working toward</span><input type="text" id="st-why" name="why" maxlength="140" value="${esc(s.player.why)}"></label>
     <div class="row" style="flex-wrap:nowrap">
       <label class="field"><span>Wake</span><input type="time" id="st-wake" name="wake" value="${s.player.wake}"></label>

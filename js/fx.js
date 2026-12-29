@@ -1,6 +1,6 @@
 // Visual feedback: toasts, the level-up overlay, pixel particle bursts and
 // the drifting leaves and fireflies in the background. Everything respects "reduce motion".
-import { icon, buddy, hero, badge } from './art.js';
+import { icon } from './art.js';
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('calm');
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -86,12 +86,9 @@ function next() {
   el.setAttribute('aria-label', c.title);
   el.style.setProperty('--mc', c.color || '#FFC94A');
   if (c.bg) el.style.setProperty('--mbg', c.bg);
-  const art = c.art ? c.art : c.kind === 'rank'
-    ? `<div class="duo">${badge(c.rank, 96)}${hero(c.rank, { size: 150, mood: 'cheer' })}</div>`
-    : `<div class="duo">${hero(c.rank, { size: 150, mood: 'cheer' })}${buddy(c.rank, { size: 104, mood: c.mood || 'cheer' })}</div>`;
   el.innerHTML = `<div class="rays"></div>
   <div class="m-body">
-    <div class="m-art">${art}</div>
+    ${c.art ? `<div class="m-art">${c.art}</div>` : ''}
     <p class="m-kicker">${esc(c.kicker)}</p>
     <h2 class="m-title">${esc(c.title)}</h2>
     ${c.text ? `<p class="m-text">${esc(c.text)}</p>` : ''}

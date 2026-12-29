@@ -1,7 +1,9 @@
 // Game rules. Every function changes the state in place and returns a list
 // of events for the UI to celebrate. No DOM code here.
 import {
-  STATS, TIERS, RANKS, RULES, STREAK_STEPS, MILESTONES, PACKS, SHOP_DEFAULTS, TITLES, LOOT, ALLIES, BOND_STEPS, BOSSES, RAID,
+  STATS, TIERS, RANKS, RULES, STREAK_STEPS, MILESTONES, PACKS, SHOP_DEFAULTS, TITLES, LOOT,
+  UNPLUG, MENU_CATS, MENU_IDEAS, MENU_DEFAULTS, BOUNTIES, BOUNTY_GROUPS, EXP_REPORTS, CHALLENGE_LENGTHS, CHALLENGE_REWARD,
+  CHALLENGE_TIPS, CHALLENGE_TIP_LATE, CHEST, PLACES, PLACE_REWARD, TREKS, TREK,
 } from './data.js';
 
 // ---------- dates (always local time, never UTC) ----------
@@ -19,7 +21,7 @@ export function newState() {
     v: 1,
     updatedAt: 0,
     onboarded: false,
-    player: { name: '', buddy: 'Onyx', why: '', wake: '06:30', sleep: '22:30', chrono: 'morning', start: today() },
+    player: { name: '', why: '', wake: '06:30', sleep: '22:30', chrono: 'morning', start: today() },
     settings: { sound: true, fx: true },
     xp: 0,
     gold: 0,
@@ -39,9 +41,18 @@ export function newState() {
     dungeon: null,
     dungeonMinutes: 0,
     reviews: 0,
-    allies: {},
-    party: [],
-    raid: null,
+    // back to real life
+    menu: MENU_DEFAULTS.map(i => ({ id: uid(), ...MENU_IDEAS[i] })),
+    screen: { base: null, goal: 120 },   // phone minutes a day: where you started, where you want to be
+    urges: { surfed: 0, gave: 0 },
+    expedition: null,
+    offlineMinutes: 0,
+    bountyCount: 0,
+    challenge: null,
+    challengesDone: [],
+    // the world journey
+    world: { at: null, since: null, snap: {}, done: {} },
+    trek: null,
     trophies: [],
   };
 }
@@ -151,7 +162,6 @@ export function questXp(s, q, kind, k = today()) {
   let m = streakMult(s.streak.cur);
   if (s.days[k]?.one === q.id) m *= 1.5;
   if (q.keystone) m *= 1.2;
-  m *= 1 + allyBoost(s, 'stat', q.stat) + allyBoost(s, 'all');
   m = Math.min(m, RULES.multCap);
   return { raw, mult: m, xp: Math.round(raw * m) };
 }
@@ -167,7 +177,7 @@ export function complete(s, questId, kind = 'full', rnd = Math.random) {
   let bonus = 0;
   if (s.comeback) { bonus = RULES.comebackXp; s.comeback = false; }
   const got = addXp(s, k, calc.xp + bonus);
-  let gold = Math.round(got.xp * RULES.goldPerXp * (1 + allyBoost(s, 'gold')));
+  let gold = Math.round(got.xp * RULES.goldPerXp);
   let loot = null;
   if (rnd() < (kind === 'full' ? RULES.lootFull : RULES.lootMin)) {
     let roll = rnd() * 100;
@@ -178,12 +188,10 @@ export function complete(s, questId, kind = 'full', rnd = Math.random) {
   const pts = kind === 'full' ? Math.max(1, Math.round(TIERS[q.tier].xp / 10)) : 1;
   s.gold += gold;
   s.stats[q.stat] += pts;
-  const bond = kind === 'full' ? 2 : 1;
-  d.done[questId] = { kind, xp: got.xp, gold, pts, stat: q.stat, at: Date.now(), bond, party: [...s.party] };
+  d.done[questId] = { kind, xp: got.xp, gold, pts, stat: q.stat, at: Date.now() };
   const ev = [{ type: 'quest', name: q.name, kind, xp: got.xp, gold, stat: q.stat, pts, mult: calc.mult, bonus, capped: got.capped }];
   if (loot) ev.push({ type: 'loot', ...loot });
-  ev.push(...addBond(s, bond));
-  ev.push(...hitRaid(s, got.xp, ev[0]));
+  ev.push(...walkTrek(s, got.xp, ev[0]));
   if (!wasCleared && isCleared(s, k)) ev.push({ type: 'day-cleared', streak: liveStreak(s) });
   return [...ev, ...levelEvents(s, beforeXp), ...checkTitles(s)];
 }
@@ -196,8 +204,7 @@ export function undo(s, questId) {
   d.xp = Math.max(0, d.xp - r.xp);
   s.gold = Math.max(0, s.gold - r.gold);
   s.stats[r.stat] = Math.max(0, s.stats[r.stat] - r.pts);
-  for (const id of r.party || []) if (s.allies[id]) s.allies[id].bond = Math.max(0, s.allies[id].bond - (r.bond || 0));
-  unhitRaid(s, r.xp);
+  unwalkTrek(s, r.xp);
   delete d.done[questId];
   return [{ type: 'undo' }];
 }
@@ -215,7 +222,7 @@ export function grant(s, xp, k = today()) {
   const got = addXp(s, k, xp);
   s.gold += Math.round(got.xp * RULES.goldPerXp);
   const ev = [{ type: 'grant', xp: got.xp }];
-  return [...ev, ...hitRaid(s, got.xp, ev[0]), ...levelEvents(s, beforeXp), ...checkTitles(s)];
+  return [...ev, ...walkTrek(s, got.xp, ev[0]), ...levelEvents(s, beforeXp), ...checkTitles(s)];
 }
 
 // ---------- penalty ----------
@@ -231,7 +238,7 @@ export function completePenalty(s) {
 export function rollover(s) {
   const t = today();
   if (!s.onboarded) return [];
-  if (!s.lastProcessed) { s.lastProcessed = addDays(t, -1); return ensureRaid(s); }
+  if (!s.lastProcessed) { s.lastProcessed = addDays(t, -1); return ensureTrek(s); }
   const ev = [];
   let missRun = 0;
   let lastMiss = null;
@@ -251,7 +258,7 @@ export function rollover(s) {
       s.streak.wounded = false;
       s.streak.best = Math.max(s.streak.best, s.streak.cur);
       s.stats.DIS += 1;
-      if (s.streak.cur % 7 === 0 && s.streak.shields < shieldMax(s)) {
+      if (s.streak.cur % 7 === 0 && s.streak.shields < RULES.shieldMax) {
         s.streak.shields++;
         ev.push({ type: 'shield-earned', shields: s.streak.shields });
       }
@@ -291,7 +298,7 @@ export function rollover(s) {
     s.penalty = { date: t, missed: lastMiss.missed, loss };
     ev.push({ type: 'penalty', loss, missed: lastMiss.missed });
   }
-  return [...ev, ...ensureRaid(s), ...checkTitles(s)];
+  return [...ev, ...ensureTrek(s), ...checkChallenge(s), ...checkTitles(s)];
 }
 
 function judgeExam(s, cleared, ev) {
@@ -312,6 +319,7 @@ function judgeExam(s, cleared, ev) {
 
 // ---------- dungeon (focus timer) ----------
 export function dungeonStart(s, preset, link) {
+  if (s.expedition) return [{ type: 'error', text: 'You are on an offline expedition. Finish it first.' }];
   const now = Date.now();
   s.dungeon = { phase: 'focus', focus: preset.focus, rest: preset.rest, start: now, ends: now + preset.focus * 60000, link: link || null };
   return [{ type: 'dungeon-start' }];
@@ -340,7 +348,7 @@ function dungeonClear(s, at) {
   s.dungeonMinutes += g.focus;
   d.dungeons.push({ min: g.focus, ok: true, at });
   const ev = [{ type: 'dungeon-clear', min: g.focus, xp: got.xp, gold, pts, counted }];
-  ev.push(...levelEvents(s, beforeXp), ...addBond(s, Math.round(counted / 15)), ...hitRaid(s, got.xp, ev[0]));
+  ev.push(...levelEvents(s, beforeXp), ...walkTrek(s, got.xp, ev[0]));
   const link = g.link;
   s.dungeon = { phase: 'rest', rest: g.rest, start: at, ends: at + g.rest * 60000, link: null };
   // complete() reports its own level-ups, so each level is celebrated once
@@ -374,7 +382,7 @@ export function saveReview(s, answers) {
   s.gold += Math.round(got.xp * RULES.goldPerXp);
   s.stats.SPR += 1;
   const ev = [{ type: 'review-saved', first, xp: got.xp }];
-  return [...ev, ...hitRaid(s, got.xp, ev[0]), ...levelEvents(s, beforeXp), ...checkTitles(s)];
+  return [...ev, ...walkTrek(s, got.xp, ev[0]), ...levelEvents(s, beforeXp), ...checkTitles(s)];
 }
 
 // ---------- shop ----------
@@ -414,83 +422,20 @@ export function checkTitles(s) {
   if (Object.values(s.days).some(d => d.dungeons.some(x => x.ok))) unlock(s, 'gate-diver', ev);
   if (s.dungeonMinutes >= 600) unlock(s, 'deep-diver', ev);
   if (s.reviews >= 7) unlock(s, 'reflector', ev);
-  if (s.trophies.length >= 1) unlock(s, 'raider', ev);
-  if (s.trophies.length >= 8) unlock(s, 'warbringer', ev);
-  const allyEv = checkAllies(s);
-  if (ALLIES.every(a => s.allies[a.id])) unlock(s, 'full-party', allyEv);
-  return [...ev, ...allyEv];
-}
-
-// ---------- allies ----------
-export const bondLevel = pts => BOND_STEPS.filter(n => pts >= n).length;
-export const partySlots = s => (rankIndex(s.rank) >= 3 ? 2 : 1);
-export const shieldMax = s => RULES.shieldMax + allyBoost(s, 'shield');
-export function perkValue(a, bond) {
-  if (a.perk.kind === 'shield') return a.perk.n;
-  return a.perk.base * (1 + 0.25 * (bondLevel(bond) - 1));
-}
-// Sum of the perks of party members that match a kind (and stat)
-export function allyBoost(s, kind, stat) {
-  let v = 0;
-  for (const id of s.party || []) {
-    const a = ALLIES.find(x => x.id === id);
-    const mine = s.allies?.[id];
-    if (!a || !mine || a.perk.kind !== kind) continue;
-    if (kind === 'stat' && !a.perk.stats.includes(stat)) continue;
-    v += perkValue(a, mine.bond);
-  }
-  return v;
-}
-export function allyProgress(s, a) {
-  const u = a.unlock;
-  switch (u.type) {
-    case 'quests': return { have: Object.values(s.days).reduce((n, d) => n + Object.keys(d.done).length, 0), need: u.n };
-    case 'reviews': return { have: s.reviews, need: u.n };
-    case 'streak': return { have: Math.max(s.streak.best, liveStreak(s)), need: u.n };
-    case 'dungeonMin': return { have: s.dungeonMinutes, need: u.n };
-    case 'cleared': return { have: s.streak.total + (isCleared(s, today()) ? 1 : 0), need: u.n };
-    case 'rank': return { have: Math.max(0, rankIndex(s.rank)), need: rankIndex(u.rank) };
-    case 'level': return { have: levelInfo(s.xp).level, need: u.n };
-    default: return { have: 0, need: 1 };
-  }
-}
-export function checkAllies(s) {
-  const ev = [];
-  if (!s.onboarded) return ev;
-  for (const a of ALLIES) {
-    if (s.allies[a.id]) continue;
-    const p = allyProgress(s, a);
-    if (p.have < p.need) continue;
-    s.allies[a.id] = { at: Date.now(), bond: 0 };
-    // A new ally fills an empty party slot on their own
-    if (s.party.length < partySlots(s)) s.party.push(a.id);
-    ev.push({ type: 'ally', id: a.id, joined: s.party.includes(a.id) });
-  }
-  return ev;
-}
-function addBond(s, pts) {
-  const ev = [];
-  if (!pts) return ev;
-  for (const id of s.party) {
-    const mine = s.allies[id];
-    if (!mine) continue;
-    const before = bondLevel(mine.bond);
-    mine.bond += pts;
-    const after = bondLevel(mine.bond);
-    if (after > before) ev.push({ type: 'bond', id, level: after });
-  }
-  return ev;
-}
-export function joinParty(s, id) {
-  if (!s.allies[id] || s.party.includes(id)) return [];
-  if (s.party.length >= partySlots(s)) return [{ type: 'error', text: `Your party is full. Remove someone first.` }];
-  s.party.push(id);
-  return [{ type: 'party', id, on: true }];
-}
-export function leaveParty(s, id) {
-  if (!s.party.includes(id)) return [];
-  s.party = s.party.filter(x => x !== id);
-  return [{ type: 'party', id, on: false }];
+  if (s.trophies.length >= 1) unlock(s, 'trekker', ev);
+  if (s.trophies.length >= 8) unlock(s, 'long-hauler', ev);
+  if (s.urges.surfed >= 10) unlock(s, 'surfer', ev);
+  if (s.urges.surfed >= 50) unlock(s, 'wave-rider', ev);
+  if (s.offlineMinutes > 0) unlock(s, 'offline', ev);
+  if (s.offlineMinutes >= 600) unlock(s, 'trailblazer', ev);
+  if (s.bountyCount >= 25) unlock(s, 'bounty-hunter', ev);
+  if (s.challengesDone.some(c => c.ok)) unlock(s, 'unplugged', ev);
+  if (s.challengesDone.some(c => c.ok && c.len >= 30)) unlock(s, 'declutterer', ev);
+  const place = checkWorld(s);
+  if (Object.keys(s.world.done).length >= 5) unlock(s, 'globetrotter', ev);
+  if (s.world.done.everest) unlock(s, 'summit', ev);
+  if (s.world.done.atlantis) unlock(s, 'atlantis', ev);
+  return [...ev, ...place];
 }
 
 // ---------- history helpers for charts ----------
@@ -504,63 +449,327 @@ export function dayStatus(s, k) {
   return n ? 'part' : 'none';
 }
 
-// ---------- weekly raid ----------
-// Weeks start on Monday
+// ---------- weekly trek ----------
+// Weeks start on Monday. Every XP you earn moves you along the route.
 export const weekStart = k => addDays(k, -((weekday(k) + 6) % 7));
-export const bossOf = s => BOSSES.find(b => b.id === s.raid?.boss) || null;
-export const raidLeft = s => (s.raid ? Math.max(0, s.raid.hp - s.raid.dmg) : 0);
-export const raidDaysLeft = (k = today()) => 7 - ((weekday(k) + 6) % 7);
+export const trekOf = s => TREKS.find(b => b.id === s.trek?.id) || null;
+export const trekDaysLeft = (k = today()) => 7 - ((weekday(k) + 6) % 7);
+export const trekShare = s => (s.trek ? Math.min(1, s.trek.xp / s.trek.goal) : 0);
+export const trekKm = s => Math.round(trekShare(s) * (trekOf(s)?.km || 0));
 
-// HP = 70% of the XP your scheduled quests are worth from today to Sunday
-export function raidHp(s, from = today()) {
+// Goal = 70% of the XP your scheduled quests are worth from today to Sunday
+export function trekGoal(s, from = today()) {
   const end = addDays(weekStart(from), 6);
   let total = 0;
   for (let k = from; k <= end; k = addDays(k, 1)) for (const q of scheduled(s, k)) total += TIERS[q.tier].xp;
-  return Math.max(RAID.minHp, Math.round((total * RAID.share) / 10) * 10);
+  return Math.max(TREK.min, Math.round((total * TREK.share) / 10) * 10);
 }
 
-export function ensureRaid(s) {
+export function ensureTrek(s) {
   if (!s.onboarded) return [];
   const t = today();
   const w = weekStart(t);
-  if (s.raid && s.raid.week === w) return [];
+  if (s.trek && s.trek.week === w && trekOf(s)) return [];
   const ev = [];
-  const old = s.raid;
-  if (old && !old.won && old.dmg > 0) ev.push({ type: 'raid-escaped', boss: old.boss, left: old.hp - old.dmg });
+  const old = s.trek;
+  if (old && !old.won && old.xp > 0 && trekOf(s) && old.week !== w) ev.push({ type: 'trek-over', id: old.id, km: trekKm(s), of: trekOf(s).km });
   const weeks = Math.round((parseKey(w) - parseKey('2024-01-01')) / (7 * 864e5));
-  const boss = BOSSES[((weeks % BOSSES.length) + BOSSES.length) % BOSSES.length];
-  s.raid = { week: w, boss: boss.id, hp: raidHp(s, t), dmg: 0, won: false, reward: null };
-  ev.push({ type: 'raid-new', boss: boss.id, hp: s.raid.hp, first: !old });
+  const next = TREKS[((weeks % TREKS.length) + TREKS.length) % TREKS.length];
+  s.trek = { week: w, id: next.id, goal: trekGoal(s, t), xp: 0, won: false, gold: 0 };
+  ev.push({ type: 'trek-new', id: next.id, first: !old });
   return ev;
 }
 
-// Every XP point you earn this week is one point of damage
-function hitRaid(s, xp, src) {
-  const r = s.raid;
-  if (!r || r.won || !xp || r.week !== weekStart(today())) return [];
-  r.dmg += xp;
-  if (src) src.raid = xp;
-  if (r.dmg < r.hp) return [];
+function walkTrek(s, xp, src) {
+  const r = s.trek;
+  const route = trekOf(s);
+  if (!r || !route || r.won || !xp || r.week !== weekStart(today())) return [];
+  const before = trekKm(s);
+  r.xp += xp;
+  if (src) src.km = trekKm(s) - before;
+  if (r.xp < r.goal) return [];
   r.won = true;
-  const gold = RAID.gold + RAID.goldPerRank * Math.max(0, rankIndex(s.rank));
-  s.gold += gold;
-  const party = [...s.party];
-  r.reward = { gold, bond: RAID.bond, party };
-  s.trophies.push({ boss: r.boss, week: r.week });
-  return [{ type: 'raid-won', boss: r.boss, gold, party }, ...addBond(s, RAID.bond)];
+  r.gold = TREK.gold + TREK.goldPerRank * Math.max(0, rankIndex(s.rank));
+  s.gold += r.gold;
+  s.trophies.push({ trek: r.id, week: r.week });
+  return [{ type: 'trek-won', id: r.id, gold: r.gold }];
 }
 
-// Undo takes the damage back, and the reward too if the boss gets back up
-function unhitRaid(s, xp) {
-  const r = s.raid;
+// Undo walks you back, and takes the reward back too if that ends short of the goal
+function unwalkTrek(s, xp) {
+  const r = s.trek;
   if (!r || r.week !== weekStart(today())) return;
-  r.dmg = Math.max(0, r.dmg - xp);
-  if (r.won && r.dmg < r.hp && r.reward) {
-    s.gold = Math.max(0, s.gold - r.reward.gold);
-    for (const id of r.reward.party) if (s.allies[id]) s.allies[id].bond = Math.max(0, s.allies[id].bond - r.reward.bond);
-    const i = s.trophies.findIndex(x => x.week === r.week && x.boss === r.boss);
+  r.xp = Math.max(0, r.xp - xp);
+  if (r.won && r.xp < r.goal) {
+    s.gold = Math.max(0, s.gold - r.gold);
+    const i = s.trophies.findIndex(x => x.week === r.week);
     if (i >= 0) s.trophies.splice(i, 1);
     r.won = false;
-    r.reward = null;
+    r.gold = 0;
   }
 }
+
+// ---------- the world journey ----------
+export const placeOf = id => PLACES.find(p => p.id === id) || null;
+export const placeOpen = (s, p) => levelInfo(s.xp).level >= p.level;
+export const nextPlace = s => PLACES.find(p => !s.world.done[p.id]) || null;
+
+// Lifetime totals that trials are measured with
+export function counters(s) {
+  let quests = 0;
+  for (const d of Object.values(s.days)) quests += Object.keys(d.done).length;
+  const c = {
+    quests, cleared: s.streak.total + (isCleared(s, today()) ? 1 : 0), dungeon: s.dungeonMinutes, offline: s.offlineMinutes,
+    urges: s.urges.surfed, bounties: s.bountyCount, reviews: s.reviews,
+  };
+  for (const st of STATS) c['stat:' + st.id] = s.stats[st.id];
+  return c;
+}
+
+export function trial(s) {
+  const p = placeOf(s.world.at);
+  if (!p) return [];
+  const c = counters(s);
+  return p.trial.map(t => {
+    const have = t.k === 'streak' ? liveStreak(s) : c[t.k] - (s.world.snap[t.k] || 0);
+    return { ...t, have: Math.max(0, Math.min(t.n, have)), done: have >= t.n };
+  });
+}
+
+function arrive(s, p) {
+  s.world.at = p.id;
+  s.world.since = today();
+  s.world.snap = counters(s);
+  return { type: 'place-open', id: p.id, first: !Object.keys(s.world.done).length };
+}
+
+// Finish the current trial, then move on as soon as your level allows it
+export function checkWorld(s) {
+  if (!s.onboarded) return [];
+  const w = s.world;
+  if (w.at) {
+    const tasks = trial(s);
+    if (!tasks.length || !tasks.every(t => t.done)) return [];
+    const p = placeOf(w.at);
+    const gold = PLACE_REWARD.gold + PLACE_REWARD.step * PLACES.indexOf(p);
+    w.done[p.id] = today();
+    w.at = null;
+    s.gold += gold;
+    const nx = nextPlace(s);
+    const open = nx && placeOpen(s, nx);
+    if (open) arrive(s, nx);
+    return [{ type: 'place-done', id: p.id, gold, next: nx?.id || null, open: !!open }];
+  }
+  const nx = nextPlace(s);
+  return nx && placeOpen(s, nx) ? [arrive(s, nx)] : [];
+}
+
+// ---------- real life: shared reward ----------
+// XP, Gold, stat, trek, chest and titles for anything done away from the screen
+function realReward(s, xp, stat, pts, event) {
+  const k = today();
+  const beforeXp = s.xp;
+  const got = xp ? addXp(s, k, xp) : { xp: 0, capped: false };
+  const gold = Math.round(got.xp * RULES.goldPerXp);
+  s.gold += gold;
+  if (stat && pts) s.stats[stat] += pts;
+  Object.assign(event, { xp: got.xp, gold, stat: pts ? stat : null, pts, capped: got.capped });
+  return [event, ...walkTrek(s, got.xp, event), ...chestReady(s), ...levelEvents(s, beforeXp), ...checkTitles(s)];
+}
+export const catStat = cat => MENU_CATS.find(c => c.id === cat)?.stat || 'SPR';
+
+// ---------- urges ----------
+// outcome: 'real' (did something else), 'work' (started a short dungeon), 'gave' (scrolled, told honestly)
+export function logUrge(s, need, outcome, act) {
+  const d = day(s, today());
+  d.urges = d.urges || [];
+  const earned = d.urges.filter(u => u.outcome !== 'gave').length < UNPLUG.urgeDaily;
+  d.urges.push({ at: Date.now(), need: need || '', outcome, act: act?.name || '' });
+  if (outcome === 'gave') { s.urges.gave++; return [{ type: 'urge-gave' }]; }
+  s.urges.surfed++;
+  const stat = outcome === 'work' ? 'FOC' : catStat(act?.cat);
+  return realReward(s, earned ? UNPLUG.urgeXp : 0, stat, earned ? 1 : 0, { type: 'urge-surfed', act: act?.name || '', outcome });
+}
+export const urgesToday = (s, k = today()) => (s.days[k]?.urges || []).filter(u => u.outcome !== 'gave').length;
+
+// ---------- offline expeditions ----------
+export function expStart(s, min, act, now = Date.now()) {
+  if (s.dungeon) return [{ type: 'error', text: 'Finish your dungeon first.' }];
+  if (s.expedition) return [];
+  s.expedition = { start: now, ends: now + min * 60000, min, act: act?.name || '', cat: act?.cat || '' };
+  return [{ type: 'exp-start', min }];
+}
+export function expMinutes(s, now = Date.now()) {
+  const g = s.expedition;
+  return g ? Math.min(g.min, Math.max(0, Math.floor((now - g.start) / 60000))) : 0;
+}
+// Coming back early still counts: any time offline is good time
+export function expFinish(s, reportId, now = Date.now()) {
+  const g = s.expedition;
+  if (!g) return [];
+  const min = expMinutes(s, now);
+  const full = now >= g.ends;
+  s.expedition = null;
+  if (min < UNPLUG.expMinMin) return [{ type: 'exp-short', min }];
+  const rep = EXP_REPORTS.find(r => r.id === reportId) || EXP_REPORTS[0];
+  const d = day(s, today());
+  d.exps = d.exps || [];
+  const used = d.exps.reduce((a, x) => a + x.min, 0);
+  const counted = Math.max(0, Math.min(min, UNPLUG.expDailyMax - used));
+  const real = Math.round(min * rep.share);
+  d.exps.push({ min, full, report: rep.id, real, act: g.act, at: now });
+  s.offlineMinutes += real;
+  const xp = Math.round(counted * UNPLUG.expXpPerMin * (full ? 1 + UNPLUG.expBonus : 1) * rep.share);
+  return realReward(s, xp, catStat(g.cat), counted ? Math.max(1, Math.round((counted * rep.share) / 15)) : 0, { type: 'exp-done', min, full, report: rep.id, act: g.act });
+}
+export const offlineToday = (s, k = today()) => (s.days[k]?.exps || []).reduce((a, x) => a + x.real, 0);
+
+// ---------- daily bounties ----------
+const hash = str => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+// One from each group. Each group runs through all of its bounties before one repeats.
+export function bountiesFor(k = today()) {
+  const n = Math.round((parseKey(k) - parseKey('2024-01-01')) / 864e5);
+  return BOUNTY_GROUPS.map(g => {
+    const list = BOUNTIES.filter(b => b.group === g).sort((a, b) => hash(a.id) - hash(b.id));
+    return list[((n % list.length) + list.length) % list.length];
+  });
+}
+export function doBounty(s, id) {
+  const b = bountiesFor().find(x => x.id === id);
+  const d = day(s, today());
+  d.bounties = d.bounties || {};
+  if (!b || d.bounties[id]) return [];
+  d.bounties[id] = { at: Date.now() };
+  s.bountyCount++;
+  const event = { type: 'bounty', name: b.name };
+  const ev = realReward(s, b.xp, b.stat, 1, event);
+  Object.assign(d.bounties[id], { xp: event.xp, gold: event.gold, stat: b.stat, pts: 1 });
+  return ev;
+}
+export function undoBounty(s, id) {
+  const d = s.days[today()];
+  const r = d?.bounties?.[id];
+  if (!r) return [];
+  if (d.chest) return [{ type: 'error', text: "Today's chest is already open, so this one stays." }];
+  s.xp = Math.max(0, s.xp - r.xp);
+  d.xp = Math.max(0, d.xp - r.xp);
+  s.gold = Math.max(0, s.gold - r.gold);
+  s.stats[r.stat] = Math.max(0, s.stats[r.stat] - r.pts);
+  s.bountyCount = Math.max(0, s.bountyCount - 1);
+  unwalkTrek(s, r.xp);
+  delete d.bounties[id];
+  return [{ type: 'undo' }];
+}
+
+// ---------- daily chest ----------
+// Opened by real-life actions: bounties, expeditions, and one urge a day
+export function realCount(s, k = today()) {
+  const d = s.days[k] || {};
+  return Object.keys(d.bounties || {}).length + (d.exps || []).length + (urgesToday(s, k) ? 1 : 0);
+}
+export function chestInfo(s, k = today()) {
+  const count = realCount(s, k);
+  const opened = s.days[k]?.chest || null;
+  return { count: Math.min(count, UNPLUG.chestNeed), need: UNPLUG.chestNeed, ready: !opened && count >= UNPLUG.chestNeed, opened };
+}
+function chestReady(s) {
+  const d = day(s, today());
+  if (d.chestSeen || !chestInfo(s).ready) return [];
+  d.chestSeen = true;
+  return [{ type: 'chest-ready' }];
+}
+export function openChest(s, rnd = Math.random) {
+  if (!chestInfo(s).ready) return [];
+  let roll = rnd() * 100;
+  const c = CHEST.find(x => (roll -= x.weight) < 0) || CHEST[0];
+  const gold = c.min + Math.floor(rnd() * (c.max - c.min + 1));
+  const shield = !!c.shield && s.streak.shields < RULES.shieldMax;
+  s.gold += gold;
+  if (shield) s.streak.shields++;
+  day(s, today()).chest = { rarity: c.rarity, gold, shield };
+  return [{ type: 'chest', rarity: c.rarity, gold, shield }];
+}
+
+// ---------- screen time ----------
+// The number comes from the phone's own settings: a website cannot read it
+export function logScreen(s, k, minutes) {
+  const m = Math.max(0, Math.min(1440, Math.round(minutes)));
+  day(s, k).screen = m;
+  if (s.screen.base == null) s.screen.base = m;
+  const c = s.challenge;
+  if (c?.rule === 'limit' && k >= c.start) c.log[k] = m <= s.screen.goal;
+  const t = day(s, today());
+  const first = !t.checkin;
+  t.checkin = true;
+  // The check-in earns XP, never the number, so there is no reason to fudge it
+  const event = { type: 'screen-saved', min: m, first, under: m <= s.screen.goal };
+  return [...realReward(s, first ? UNPLUG.checkinXp : 0, 'DIS', first ? 1 : 0, event), ...checkChallenge(s)];
+}
+export function screenSeries(s, n = 14, end = addDays(today(), -1)) {
+  return Array.from({ length: n }, (_, i) => { const k = addDays(end, i - n + 1); return { k, min: s.days[k]?.screen ?? null }; });
+}
+export function screenStats(s) {
+  const logged = Object.values(s.days).map(d => d.screen).filter(v => v != null);
+  const week = screenSeries(s, 7).map(x => x.min).filter(v => v != null);
+  const base = s.screen.base;
+  return {
+    logged: logged.length,
+    avg: week.length ? Math.round(week.reduce((a, b) => a + b, 0) / week.length) : null,
+    // Hours won back: only days you logged, more on a bad day counts against it
+    won: base == null ? 0 : Math.max(0, logged.reduce((a, m) => a + (base - m), 0)),
+  };
+}
+
+// ---------- unplug challenge ----------
+export function startChallenge(s, rule, len, app) {
+  const L = CHALLENGE_LENGTHS.find(x => x.len === +len) || CHALLENGE_LENGTHS[0];
+  s.challenge = { rule, app: app || '', len: L.len, need: L.need, start: today(), log: {} };
+  return [{ type: 'challenge-start', len: L.len }];
+}
+// A day is open today and the day after; left blank after that, it counts as a slip
+export function challengeInfo(s) {
+  const c = s.challenge;
+  if (!c) return null;
+  const t = today(), y = addDays(t, -1);
+  const days = Array.from({ length: c.len }, (_, i) => {
+    const k = addDays(c.start, i);
+    const st = k > t ? 'future' : c.log[k] === true ? 'kept' : c.log[k] === false || k < y ? 'slip' : 'open';
+    return { k, n: i + 1, st };
+  });
+  const kept = days.filter(d => d.st === 'kept').length;
+  const slips = days.filter(d => d.st === 'slip').length;
+  const now = days.find(d => d.k === t);
+  const dayNo = now ? now.n : c.len;
+  return {
+    days, kept, slips, spare: c.len - c.need - slips, dayNo,
+    yesterday: days.find(d => d.k === y && d.st === 'open') || null,
+    today: now || null,
+    tip: CHALLENGE_TIPS[dayNo - 1] || CHALLENGE_TIP_LATE[dayNo % CHALLENGE_TIP_LATE.length],
+    over: days.every(d => d.st === 'kept' || d.st === 'slip'),
+  };
+}
+export function logChallenge(s, k, kept) {
+  if (!s.challenge) return [];
+  s.challenge.log[k] = !!kept;
+  return [{ type: 'challenge-day', kept: !!kept, n: challengeInfo(s).kept }, ...checkChallenge(s)];
+}
+export function checkChallenge(s) {
+  const c = s.challenge, x = challengeInfo(s);
+  if (!x) return [];
+  if (x.spare < 0) {
+    s.challenge = null;
+    s.challengesDone.push({ rule: c.rule, len: c.len, end: today(), kept: x.kept, ok: false });
+    return [{ type: 'challenge-lost', kept: x.kept, len: c.len }];
+  }
+  if (!x.over) return [];
+  s.challenge = null;
+  s.challengesDone.push({ rule: c.rule, len: c.len, end: today(), kept: x.kept, ok: true });
+  const beforeXp = s.xp;
+  const got = addXp(s, today(), x.kept * CHALLENGE_REWARD.xp);
+  const gold = x.kept * CHALLENGE_REWARD.gold;
+  s.gold += gold;
+  s.stats.DIS += Math.round(x.kept / 2);
+  const event = { type: 'challenge-won', kept: x.kept, len: c.len, xp: got.xp, gold };
+  return [event, ...walkTrek(s, got.xp, event), ...levelEvents(s, beforeXp), ...checkTitles(s)];
+}
+export function quitChallenge(s) { s.challenge = null; return []; }

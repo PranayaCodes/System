@@ -124,9 +124,11 @@ export const TITLES = [
   { id: 'deep-diver', name: 'Deep Diver', about: 'Spent 10 hours in Dungeons' },
   { id: 'comeback', name: 'The Return', about: 'Cleared a day after a broken streak' },
   { id: 'reflector', name: 'Reflector', about: 'Wrote 7 evening reviews' },
-  { id: 'raider', name: 'Raider', about: 'Defeated your first raid boss' },
-  { id: 'warbringer', name: 'Warbringer', about: 'Defeated 8 raid bosses' },
-  { id: 'full-party', name: 'Full Party', about: 'Unlocked every ally' },
+  { id: 'trekker', name: 'Trekker', about: 'Finished your first weekly trek' },
+  { id: 'long-hauler', name: 'Long Hauler', about: 'Finished 8 weekly treks' },
+  { id: 'globetrotter', name: 'Globetrotter', about: 'Explored 5 places on the world journey' },
+  { id: 'summit', name: 'Top of the World', about: 'Explored Mount Everest' },
+  { id: 'atlantis', name: 'Finder of Atlantis', about: 'Reached the end of the world journey' },
   { id: 'rank-D', name: 'D-Rank Player', about: 'Passed the D-rank exam' },
   { id: 'rank-C', name: 'C-Rank Player', about: 'Passed the C-rank exam' },
   { id: 'rank-B', name: 'B-Rank Player', about: 'Passed the B-rank exam' },
@@ -138,7 +140,7 @@ export const DUNGEON_PRESETS = [
   { id: '25', focus: 25, rest: 5, name: 'Light', about: 'Pomodoro' },
   { id: '50', focus: 50, rest: 10, name: 'Steady', about: '50 / 10' },
   { id: '60', focus: 60, rest: 10, name: 'Deep', about: '60 / 10' },
-  { id: '90', focus: 90, rest: 20, name: 'Raid', about: '90 / 20' },
+  { id: '90', focus: 90, rest: 20, name: 'Long', about: '90 / 20' },
 ];
 
 export const LEAVE_REASONS = ['Phone', 'Got tired', 'Interrupted', 'Lost interest', 'Other'];
@@ -157,53 +159,317 @@ export const REVIEW_PROMPTS = [
   { id: 'next', q: 'What will you do better tomorrow?' },
 ];
 
-// Allies: original companions you unlock by grinding. One party slot,
-// two from B-rank. Each ally in your party gives a perk that grows with bond.
+// How rare a find is (loot and the daily chest)
 export const RARITY = {
   common: { name: 'Common', color: '#A9B6A2' },
   rare: { name: 'Rare', color: '#5FC8DC' },
   epic: { name: 'Epic', color: '#B79AF0' },
   legendary: { name: 'Legendary', color: '#E8B84A' },
 };
-export const ALLIES = [
-  { id: 'rook', name: 'Rook', role: 'Brawler', rarity: 'common', color: '#D9452E',
-    about: 'Loud, reckless and always first through the door. Trains until his fists give out.',
-    unlock: { type: 'quests', n: 10 }, perk: { kind: 'stat', stats: ['STR'], base: 0.10 } },
-  { id: 'juno', name: 'Juno', role: 'Field medic', rarity: 'common', color: '#E0782E',
-    about: 'Patches everyone up, then lectures them about sleep and water.',
-    unlock: { type: 'reviews', n: 5 }, perk: { kind: 'stat', stats: ['VIT'], base: 0.10 } },
-  { id: 'kael', name: 'Kael', role: 'Swordsman', rarity: 'rare', color: '#3FA0E0',
-    about: 'Says almost nothing. Has not missed a morning of practice in years.',
-    unlock: { type: 'streak', n: 7 }, perk: { kind: 'stat', stats: ['FOC'], base: 0.10 } },
-  { id: 'mira', name: 'Mira', role: 'Strategist', rarity: 'rare', color: '#8F6AD8',
-    about: 'Reads three books at once and plans five moves ahead.',
-    unlock: { type: 'dungeonMin', n: 300 }, perk: { kind: 'stat', stats: ['INT'], base: 0.10 } },
-  { id: 'vex', name: 'Vex', role: 'Shadow', rarity: 'epic', color: '#C98CFF',
-    about: 'Nobody sees Vex arrive. The job is simply done, every single day.',
-    unlock: { type: 'cleared', n: 20 }, perk: { kind: 'gold', base: 0.10 } },
-  { id: 'tetsu', name: 'Tetsu', role: 'Guardian', rarity: 'epic', color: '#8C9AA8',
-    about: 'A wall of iron with a soft voice. Stands between you and a broken streak.',
-    unlock: { type: 'rank', rank: 'C' }, perk: { kind: 'shield', n: 1 } },
-  { id: 'bram', name: 'Bram', role: 'Old master', rarity: 'legendary', color: '#ECECE4',
-    about: 'Trained three generations of rangers. Only teaches those who keep showing up.',
-    unlock: { type: 'streak', n: 30 }, perk: { kind: 'stat', stats: ['SPR', 'SOC'], base: 0.10 } },
-  { id: 'sora', name: 'Sora', role: 'Rival', rarity: 'legendary', color: '#E8ECF2',
-    about: 'Always one step ahead, and never lets you forget it. Joins only when you catch up.',
-    unlock: { type: 'level', n: 30 }, perk: { kind: 'all', base: 0.05 } },
-];
-// Bond points needed for bond levels 1 to 5
-export const BOND_STEPS = [0, 20, 60, 120, 200];
 
-// Weekly raid bosses, one per week in turn. HP is set from your own quests
-// for the rest of the week, so clearing about 70% of them wins the fight.
-export const BOSSES = [
-  { id: 'idol', name: 'The Hollow Idol', kind: 'Stone guardian', color: '#4FE0A0',
-    about: 'A temple guardian that wakes when rangers grow lazy. Every quest you clear cracks the stone.' },
-  { id: 'rotwood', name: 'Rotwood', kind: 'Cursed tree', color: '#F2955A',
-    about: 'An old tree gone sour. It feeds on the days you skip and starves on the days you show up.' },
-  { id: 'mire', name: 'The Mire King', kind: 'Swamp lord', color: '#E8B84A',
-    about: 'Sits on his throne of mud and waits for you to give up. Do not give him the pleasure.' },
-  { id: 'moth', name: 'Ash Moth Queen', kind: 'Night terror', color: '#B79AF0',
-    about: 'Drawn to idle screens and late nights. Deep focus burns her wings.' },
+// ---------- Unplug: back to real life (docs/real-life-research.md) ----------
+// Numbers stay small so the app never becomes the thing it fights.
+export const UNPLUG = {
+  urgeXp: 5,          // choosing real life over a scroll
+  urgeDaily: 5,       // surfed urges that earn XP each day
+  pauseSec: 10,       // the pause before the choice (one sec study)
+  checkinXp: 5,       // logging yesterday's screen time
+  expXpPerMin: 1,     // offline expedition
+  expBonus: 0.2,      // for reaching the target
+  expMinMin: 5,       // shortest run that counts
+  expDailyMax: 240,
+  chestNeed: 3,       // real-life actions that open the daily chest
+  appGoalMin: 10,     // minutes a day in The System itself
+};
+
+// What you can do instead of scrolling. Each idea grows a stat.
+export const MENU_CATS = [
+  { id: 'move', name: 'Move', stat: 'STR' },
+  { id: 'people', name: 'People', stat: 'SOC' },
+  { id: 'outside', name: 'Outside', stat: 'VIT' },
+  { id: 'make', name: 'Make', stat: 'SPR' },
+  { id: 'learn', name: 'Learn', stat: 'INT' },
+  { id: 'calm', name: 'Calm', stat: 'SPR' },
 ];
-export const RAID = { share: 0.7, minHp: 60, gold: 50, goldPerRank: 25, bond: 10 };
+export const MENU_IDEAS = [
+  { name: 'Walk around the block', cat: 'move' },
+  { name: '20 push-ups and squats', cat: 'move' },
+  { name: 'Stretch for 10 minutes', cat: 'move' },
+  { name: 'Go for a run or a ride', cat: 'move' },
+  { name: 'Put on a song and dance', cat: 'move' },
+  { name: 'Call a friend', cat: 'people' },
+  { name: 'Talk to someone at home', cat: 'people' },
+  { name: 'Text someone to meet up', cat: 'people' },
+  { name: 'Help someone with something', cat: 'people' },
+  { name: 'Step outside and look at the sky', cat: 'outside' },
+  { name: 'Sit in a park or garden', cat: 'outside' },
+  { name: 'Water the plants', cat: 'outside' },
+  { name: 'Cook or bake something', cat: 'make' },
+  { name: 'Draw, sketch or doodle', cat: 'make' },
+  { name: 'Play an instrument', cat: 'make' },
+  { name: 'Tidy one corner of my room', cat: 'make' },
+  { name: 'Read a few pages of a book', cat: 'learn' },
+  { name: 'Practise a skill for 15 minutes', cat: 'learn' },
+  { name: 'Write in a journal', cat: 'calm' },
+  { name: 'Make tea and sit with it', cat: 'calm' },
+  { name: 'Lie down and rest my eyes', cat: 'calm' },
+  { name: 'Take a shower', cat: 'calm' },
+];
+export const MENU_DEFAULTS = [0, 5, 9, 12, 16, 18, 19, 20];
+
+// Why the urge came. Each need points to the kind of thing that helps.
+export const URGE_NEEDS = [
+  { id: 'bored', name: 'Bored', cats: ['make', 'move', 'learn'], line: 'Boredom is a signal to do something, not to watch something.' },
+  { id: 'lonely', name: 'Lonely', cats: ['people'], line: 'A feed shows you people. A call lets you be with one.' },
+  { id: 'tired', name: 'Tired', cats: ['calm', 'outside'], line: 'Scrolling feels like rest, but your brain keeps working. Real rest is closer.' },
+  { id: 'stressed', name: 'Stressed', cats: ['move', 'outside', 'calm'], line: 'Give the stress somewhere to go. Move, breathe, step outside.' },
+  { id: 'avoiding', name: 'Avoiding work', cats: [], line: 'Starting is the hard part. Ten minutes is enough to begin.' },
+  { id: 'habit', name: 'Just habit', cats: ['move', 'outside', 'calm', 'people'], line: 'Your thumb opened the app before you decided. Now you decide.' },
+];
+
+// Daily real-life bounties: one from each group, the same for everyone that day
+export const BOUNTIES = [
+  // people
+  { id: 'b-face', group: 'people', name: 'Talk face to face for 10 minutes, no phone in sight', stat: 'SOC', xp: 15 },
+  { id: 'b-thank', group: 'people', name: 'Thank someone in person or with a call', stat: 'SOC', xp: 10 },
+  { id: 'b-meal', group: 'people', name: 'Eat a meal with someone, phones away', stat: 'SOC', xp: 15 },
+  { id: 'b-ask', group: 'people', name: 'Ask someone for help with something small', stat: 'SOC', xp: 10 },
+  { id: 'b-offer', group: 'people', name: 'Help someone without being asked', stat: 'SOC', xp: 10 },
+  { id: 'b-call', group: 'people', name: 'Call someone you have not talked to in a while', stat: 'SOC', xp: 15 },
+  { id: 'b-plan', group: 'people', name: 'Make a real plan to meet a friend this week', stat: 'SOC', xp: 15 },
+  // out in the world
+  { id: 'b-out20', group: 'world', name: 'Spend 20 minutes outside', stat: 'VIT', xp: 15 },
+  { id: 'b-new', group: 'world', name: 'Go somewhere you have never been, even a new street', stat: 'SPR', xp: 15 },
+  { id: 'b-bare', group: 'world', name: 'Take a short walk without your phone', stat: 'STR', xp: 15 },
+  { id: 'b-sky', group: 'world', name: 'Watch the sunrise or the sunset', stat: 'SPR', xp: 10 },
+  { id: 'b-move', group: 'world', name: 'Move until you are a little out of breath', stat: 'STR', xp: 15 },
+  { id: 'b-green', group: 'world', name: 'Find a tree, a park or water and stay a while', stat: 'VIT', xp: 15 },
+  { id: 'b-errand', group: 'world', name: 'Walk to an errand instead of riding', stat: 'STR', xp: 10 },
+  // phone habits
+  { id: 'b-wake', group: 'phone', name: 'No phone for the first 30 minutes after waking', stat: 'FOC', xp: 15 },
+  { id: 'b-bed', group: 'phone', name: 'Charge your phone outside the bedroom tonight', stat: 'VIT', xp: 15 },
+  { id: 'b-gray', group: 'phone', name: 'Turn your screen to grayscale for the day', stat: 'FOC', xp: 10 },
+  { id: 'b-notif', group: 'phone', name: 'Turn off notifications for one app that pulls you in', stat: 'FOC', xp: 10 },
+  { id: 'b-move-app', group: 'phone', name: 'Move your most-scrolled app off the home screen', stat: 'FOC', xp: 10 },
+  { id: 'b-wait', group: 'phone', name: 'Wait in a line or a queue without your phone', stat: 'SPR', xp: 10 },
+  { id: 'b-paper', group: 'phone', name: 'Read on paper for 20 minutes', stat: 'INT', xp: 15 },
+];
+export const BOUNTY_GROUPS = ['people', 'world', 'phone'];
+
+export const EXPEDITION_PRESETS = [
+  { id: '15', min: 15, name: 'Short' },
+  { id: '30', min: 30, name: 'Walk' },
+  { id: '60', min: 60, name: 'Outing' },
+  { id: '120', min: 120, name: 'Adventure' },
+];
+export const EXP_REPORTS = [
+  { id: 'down', name: 'My phone stayed down', share: 1 },
+  { id: 'peek', name: 'I checked it once or twice', share: 0.6 },
+  { id: 'pulled', name: 'It pulled me back in', share: 0.2 },
+];
+
+// Time-boxed challenges. You may slip a few days and still pass.
+export const CHALLENGE_RULES = [
+  { id: 'one-app', name: 'Quit one app', about: 'Do not open the app that pulls you in most.', needsApp: true },
+  { id: 'limit', name: 'Phone under my goal', about: 'Keep total screen time under your daily goal.' },
+  { id: 'mornings', name: 'Phone-free mornings', about: 'No phone for the first hour after waking.' },
+  { id: 'nights', name: 'Phone-free nights', about: 'No phone in bed. Charge it outside the bedroom.' },
+];
+export const CHALLENGE_LENGTHS = [
+  { len: 14, need: 12, name: '14 days', about: 'In a 2025 trial, two weeks without mobile internet improved wellbeing and attention.' },
+  { len: 30, need: 26, name: '30 days', about: 'Doctors who treat addiction often see cravings ease after about four weeks.' },
+];
+export const CHALLENGE_REWARD = { gold: 10, xp: 5 }; // for each day kept, paid when you finish
+// One line of support for each day (dropout is the main reason these fail)
+export const CHALLENGE_TIPS = [
+  'Day 1. Expect the pull to be strong today. Each time you do something else instead, you practise a new default.',
+  'Day 2. Notice when your hand reaches for the phone. Bored, lonely, tired? Name it.',
+  'Day 3. The first days are the hardest. You are in them right now, and you are still here.',
+  'Day 4. Fill the gap on purpose. Pick something from your real-life menu before the urge comes.',
+  'Day 5. Tell one person what you are doing. Saying it out loud makes it easier to keep.',
+  'Day 6. Slipped? It counts as one day, not the whole challenge. Pick it up again now.',
+  'Day 7. One week. Look back: what did you do with the time you got back?',
+  'Day 8. Old triggers still fire. Waiting, walking, lying in bed: plan for them.',
+  'Day 9. Look at your free time. Where did the scrolling minutes go?',
+  'Day 10. Make plans with someone. Real company beats any feed.',
+  'Day 11. Boredom is where ideas start. Let yourself be bored for five minutes.',
+  'Day 12. You are building a different default. It is quieter, and it is yours.',
+  'Day 13. Decide now how you will use your phone after the challenge, on purpose.',
+  'Day 14. Two weeks. Write down what changed, so you remember it.',
+];
+export const CHALLENGE_TIP_LATE = [
+  'The habit is changing. Keep the gaps filled with things you like.',
+  'If a craving returns, watch it rise and pass. You do not have to act on it.',
+  'Who did you spend time with this week? Do it again.',
+  'Pick one new place to go this week.',
+];
+
+// The daily chest: opened by real-life actions, once a day
+export const CHEST = [
+  { rarity: 'common', weight: 62, min: 20, max: 35 },
+  { rarity: 'rare', weight: 26, min: 40, max: 60 },
+  { rarity: 'epic', weight: 10, min: 80, max: 110, shield: true },
+  { rarity: 'legendary', weight: 2, min: 150, max: 200, shield: true },
+];
+
+export const UNPLUG_TITLES = [
+  { id: 'surfer', name: 'Urge Surfer', about: 'Chose real life over a scroll 10 times' },
+  { id: 'wave-rider', name: 'Wave Rider', about: 'Chose real life over a scroll 50 times' },
+  { id: 'offline', name: 'Gone Offline', about: 'Finished your first offline expedition' },
+  { id: 'trailblazer', name: 'Trailblazer', about: 'Spent 10 hours offline on expeditions' },
+  { id: 'unplugged', name: 'Unplugged', about: 'Finished a 14-day challenge' },
+  { id: 'declutterer', name: 'Declutterer', about: 'Finished a 30-day challenge' },
+  { id: 'bounty-hunter', name: 'Bounty Hunter', about: 'Finished 25 real-life bounties' },
+];
+TITLES.push(...UNPLUG_TITLES);
+
+// ---------- The world journey ----------
+// Stops open in order as you level up. Kinds keep fact and story apart:
+// wonder = still standing, lost = real but gone, story = told for centuries.
+// Trials count from the day you arrive (except streak, which is your current one).
+export const PLACE_KINDS = {
+  wonder: { name: 'Wonder of the world', color: '#E8B84A' },
+  lost: { name: 'Lost to time', color: '#F2955A' },
+  story: { name: 'Ancient story', color: '#B79AF0' },
+};
+const T = (k, n) => ({ k, n });
+export const PLACES = [
+  { id: 'stonehenge', name: 'Stonehenge', where: 'England', lat: 51.18, lon: -1.83, level: 1, kind: 'wonder',
+    fact: 'Built in stages from about 3000 BC. The great stones line up with the sunrise on the longest day of the year.',
+    trial: [T('quests', 5), T('urges', 1), T('reviews', 1)] },
+  { id: 'knossos', name: 'Labyrinth of Knossos', where: 'Crete, Greece', lat: 35.3, lon: 25.16, level: 2, kind: 'story',
+    fact: 'Myth says a maze here held the Minotaur. The palace is real, and its hundreds of rooms may have started the story.',
+    trial: [T('quests', 5), T('dungeon', 25), T('bounties', 1)] },
+  { id: 'troy', name: 'Troy', where: 'Turkey', lat: 39.96, lon: 26.24, level: 3, kind: 'story',
+    fact: 'Poets sang of a ten-year siege and a wooden horse. The horse is a legend, but the ruins of a real city stand at Hisarlik.',
+    trial: [T('quests', 10), T('bounties', 2), T('dungeon', 25)] },
+  { id: 'olympus', name: 'Mount Olympus', where: 'Greece', lat: 40.09, lon: 22.36, level: 4, kind: 'story',
+    fact: 'The Greeks placed their gods on its cloudy top. It is the highest mountain in Greece, at about 2,917 m.',
+    trial: [T('quests', 10), T('offline', 20), T('urges', 2)] },
+  { id: 'acropolis', name: 'Acropolis of Athens', where: 'Greece', lat: 37.97, lon: 23.73, level: 5, kind: 'wonder',
+    fact: 'The Parthenon was built for Athena, goddess of wisdom, between 447 and 432 BC.',
+    trial: [T('dungeon', 75), T('reviews', 2), T('offline', 30)] },
+  { id: 'camelot', name: 'Camelot', where: 'Britain, place unknown', lat: 51.6, lon: -3.0, level: 6, kind: 'story',
+    fact: 'The court of King Arthur. A French poet first named it in the 1100s, and nobody knows if it ever stood.',
+    trial: [T('stat:SOC', 2), T('cleared', 2), T('bounties', 2)] },
+  { id: 'rome', name: 'Rome at its height', where: 'AD 117', lat: 41.89, lon: 12.49, level: 7, kind: 'lost',
+    fact: 'Under Emperor Trajan the empire reached its largest size, from Britain to Mesopotamia. The Colosseum held around 50,000 people.',
+    trial: [T('quests', 15), T('streak', 3), T('bounties', 3)] },
+  { id: 'pompeii', name: 'Pompeii', where: 'Italy, AD 79', lat: 40.75, lon: 14.49, level: 8, kind: 'lost',
+    fact: 'Mount Vesuvius buried the city in ash. Streets, wall paintings and even loaves of bread survived underneath.',
+    trial: [T('urges', 4), T('quests', 15), T('reviews', 3)] },
+  { id: 'giza', name: 'Great Pyramid of Giza', where: 'Egypt', lat: 29.98, lon: 31.13, level: 10, kind: 'wonder',
+    fact: 'About 2.3 million stone blocks, stacked around 2560 BC. It was the tallest building on Earth for some 3,800 years.',
+    trial: [T('quests', 25), T('dungeon', 120), T('cleared', 4)] },
+  { id: 'pharos', name: 'Lighthouse of Alexandria', where: 'Egypt, about 280 BC', lat: 31.21, lon: 29.89, level: 12, kind: 'lost',
+    fact: 'More than 100 m tall, its fire guided ships for over a thousand years, until earthquakes brought it down.',
+    trial: [T('reviews', 4), T('offline', 90), T('urges', 5)] },
+  { id: 'iram', name: 'Iram of the Pillars', where: 'Lost in the Arabian desert', lat: 18.25, lon: 53.6, level: 13, kind: 'story',
+    fact: 'The Quran speaks of Iram and its lofty pillars. Later tales say the city lies buried under the sands.',
+    trial: [T('offline', 90), T('cleared', 4), T('dungeon', 120)] },
+  { id: 'petra', name: 'Petra', where: 'Jordan', lat: 30.33, lon: 35.44, level: 14, kind: 'wonder',
+    fact: 'The Nabataeans carved this city into rose-red cliffs more than 2,000 years ago.',
+    trial: [T('quests', 30), T('bounties', 5), T('streak', 5)] },
+  { id: 'rhodes', name: 'Colossus of Rhodes', where: 'Greece, about 280 BC', lat: 36.45, lon: 28.23, level: 16, kind: 'lost',
+    fact: 'A bronze statue of the sun god Helios, about 33 m tall. An earthquake toppled it after only 54 years.',
+    trial: [T('stat:STR', 12), T('cleared', 5), T('offline', 120)] },
+  { id: 'vicfalls', name: 'Victoria Falls', where: 'Zambia and Zimbabwe', lat: -17.92, lon: 25.86, level: 18, kind: 'wonder',
+    fact: 'Its older name is Mosi-oa-Tunya, the smoke that thunders. It is about 1,700 m wide and 108 m high.',
+    trial: [T('urges', 8), T('offline', 150), T('bounties', 6)] },
+  { id: 'taj', name: 'Taj Mahal', where: 'India', lat: 27.18, lon: 78.04, level: 20, kind: 'wonder',
+    fact: 'Shah Jahan built it in memory of his wife, Mumtaz Mahal. Work began around 1632 and took some 20 years.',
+    trial: [T('stat:SOC', 10), T('streak', 7), T('reviews', 6)] },
+  { id: 'lanka', name: 'The golden city of Lanka', where: 'Sri Lanka', lat: 7.3, lon: 80.6, level: 21, kind: 'story',
+    fact: 'In the Ramayana, Lanka was the golden fortress of King Ravana, reached by a bridge built across the sea.',
+    trial: [T('stat:STR', 14), T('bounties', 7), T('quests', 40)] },
+  { id: 'dwarka', name: 'Dwarka beneath the sea', where: 'Off Gujarat, India', lat: 22.24, lon: 68.6, level: 22, kind: 'story',
+    fact: 'The Mahabharata tells how the sea swallowed Dwarka, the city of Krishna. Divers have found old stone blocks and anchors off this coast.',
+    trial: [T('offline', 240), T('urges', 10), T('quests', 45)] },
+  { id: 'babel', name: 'Tower of Babel', where: 'Babylon, Iraq', lat: 32.9, lon: 43.6, level: 23, kind: 'story',
+    fact: 'Genesis tells of a tower meant to reach heaven. It may recall Etemenanki, a great stepped tower that stood in Babylon.',
+    trial: [T('quests', 45), T('dungeon', 240), T('reviews', 7)] },
+  { id: 'babylon', name: 'Hanging Gardens of Babylon', where: 'Iraq', lat: 32.54, lon: 44.42, level: 24, kind: 'story',
+    fact: 'Ancient writers described green terraces rising like a hill. No ruins have been found, and some think they stood in Nineveh.',
+    trial: [T('bounties', 10), T('stat:VIT', 15), T('cleared', 8)] },
+  { id: 'kathmandu', name: 'Kathmandu, once a lake', where: 'Nepal', lat: 27.7, lon: 85.32, level: 25, kind: 'story',
+    fact: 'The Swayambhu Purana tells how Manjushri cut a gorge with his sword and drained a lake. Geologists agree that the valley was once under water.',
+    trial: [T('stat:SPR', 15), T('offline', 240), T('urges', 12)] },
+  { id: 'ararat', name: 'Noah\'s Ark on Ararat', where: 'After the Great Flood', lat: 39.7, lon: 44.3, level: 26, kind: 'story',
+    fact: 'In Genesis, the Ark came to rest on the mountains of Ararat. Stories of a great flood were also told in Mesopotamia and in India.',
+    trial: [T('streak', 10), T('offline', 300), T('stat:SOC', 12)] },
+  { id: 'wall', name: 'Great Wall of China', where: 'China', lat: 40.43, lon: 116.57, level: 28, kind: 'wonder',
+    fact: 'Built and rebuilt over some 2,000 years. All its known sections together measure about 21,000 km.',
+    trial: [T('quests', 60), T('dungeon', 400), T('cleared', 10)] },
+  { id: 'angkor', name: 'Angkor Wat', where: 'Cambodia', lat: 13.41, lon: 103.87, level: 30, kind: 'wonder',
+    fact: 'Built in the early 1100s, it is the largest religious monument in the world. Its towers stand for the peaks of Mount Meru.',
+    trial: [T('stat:SPR', 20), T('reviews', 10), T('streak', 12)] },
+  { id: 'ys', name: 'The drowned city of Ys', where: 'Brittany, France', lat: 48.1, lon: -4.6, level: 32, kind: 'story',
+    fact: 'Breton legend tells of a city below sea level, kept dry by a great gate, until the night someone opened it.',
+    trial: [T('offline', 360), T('urges', 16), T('quests', 70)] },
+  { id: 'fuji', name: 'Mount Fuji', where: 'Japan', lat: 35.36, lon: 138.73, level: 33, kind: 'wonder',
+    fact: 'The highest mountain in Japan at 3,776 m. It last erupted in 1707.',
+    trial: [T('stat:STR', 30), T('offline', 420), T('bounties', 14)] },
+  { id: 'penglai', name: 'Penglai, island of immortals', where: 'The eastern sea', lat: 35.0, lon: 123.6, level: 34, kind: 'story',
+    fact: 'Chinese legend tells of an island where nobody grows old. The First Emperor sent ships to look for it.',
+    trial: [T('stat:VIT', 25), T('reviews', 12), T('bounties', 15)] },
+  { id: 'reef', name: 'Great Barrier Reef', where: 'Australia', lat: -18.29, lon: 147.7, level: 36, kind: 'wonder',
+    fact: 'The largest coral reef system on Earth, about 2,300 km long, built by tiny coral animals.',
+    trial: [T('urges', 20), T('quests', 80), T('cleared', 14)] },
+  { id: 'moai', name: 'Moai of Rapa Nui', where: 'Easter Island, Chile', lat: -27.12, lon: -109.35, level: 39, kind: 'wonder',
+    fact: 'The Rapa Nui people carved nearly 1,000 of these statues. Most stood with their backs to the sea, watching over the villages.',
+    trial: [T('dungeon', 600), T('reviews', 14), T('streak', 14)] },
+  { id: 'eldorado', name: 'El Dorado', where: 'Lake Guatavita, Colombia', lat: 4.98, lon: -73.78, level: 42, kind: 'story',
+    fact: 'The story grew from a Muisca ceremony, where a new ruler covered in gold dust offered treasure to the lake.',
+    trial: [T('bounties', 20), T('offline', 600), T('quests', 90)] },
+  { id: 'machu', name: 'Machu Picchu', where: 'Peru', lat: -13.16, lon: -72.55, level: 45, kind: 'wonder',
+    fact: 'An Inca estate built around 1450, high in the Andes at 2,430 m. Its finest walls were fitted without mortar.',
+    trial: [T('stat:STR', 40), T('cleared', 20), T('offline', 700)] },
+  { id: 'aztlan', name: 'Aztlán', where: 'Mexico, place unknown', lat: 22.4, lon: -105.4, level: 47, kind: 'story',
+    fact: 'The Mexica told of an island home they left long before they founded their great capital. Nobody knows where it was.',
+    trial: [T('stat:SOC', 30), T('quests', 100), T('streak', 18)] },
+  { id: 'chichen', name: 'Chichén Itzá', where: 'Mexico', lat: 20.68, lon: -88.57, level: 48, kind: 'wonder',
+    fact: 'Around each equinox, light and shadow form a serpent that seems to slide down the steps of El Castillo.',
+    trial: [T('streak', 21), T('reviews', 18), T('urges', 30)] },
+  { id: 'cibola', name: 'Seven Cities of Gold', where: 'New Mexico, United States', lat: 35.0, lon: -108.8, level: 50, kind: 'story',
+    fact: 'Spanish explorers marched north in 1540, looking for seven golden cities. They found Zuni towns, and no gold.',
+    trial: [T('bounties', 24), T('offline', 800), T('cleared', 22)] },
+  { id: 'canyon', name: 'Grand Canyon', where: 'United States', lat: 36.05, lon: -112.14, level: 51, kind: 'wonder',
+    fact: 'The Colorado River cut it over about five to six million years. It is more than 1,800 m deep at its deepest.',
+    trial: [T('quests', 120), T('dungeon', 900), T('bounties', 24)] },
+  { id: 'aurora', name: 'Northern Lights', where: 'Iceland', lat: 64.26, lon: -21.13, level: 55, kind: 'wonder',
+    fact: 'Particles from the Sun strike gases high in the air and make them glow green, pink and violet.',
+    trial: [T('offline', 900), T('stat:SPR', 40), T('cleared', 25)] },
+  { id: 'shambhala', name: 'Shambhala', where: 'Beyond the Himalaya, place unknown', lat: 32.5, lon: 84.0, level: 57, kind: 'story',
+    fact: 'Tibetan Buddhist texts describe a hidden kingdom of peace, ringed by snow mountains.',
+    trial: [T('stat:SPR', 50), T('urges', 40), T('reviews', 25)] },
+  { id: 'everest', name: 'Mount Everest', where: 'Nepal and China', lat: 27.99, lon: 86.93, level: 60, kind: 'wonder',
+    fact: 'The highest point on Earth at 8,849 m, called Sagarmatha in Nepal. Tenzing Norgay and Edmund Hillary first stood on top in 1953.',
+    trial: [T('streak', 30), T('quests', 150), T('offline', 1200)] },
+  { id: 'atlantis', name: 'Atlantis', where: 'Place unknown', lat: 31, lon: -30, level: 70, kind: 'story',
+    fact: 'Plato wrote of a great island beyond the Pillars of Hercules that sank in a single day and night. Nobody has ever found it.',
+    trial: [T('urges', 50), T('offline', 1500), T('streak', 45)] },
+];
+export const PLACE_REWARD = { gold: 40, step: 15 }; // Gold for a finished trial, more for each later stop
+export const TASK_TEXT = {
+  quests: n => `Complete ${n} quests`,
+  urges: n => `Choose real life over scrolling ${n === 1 ? 'once' : `${n} times`}`,
+  reviews: n => `Write ${n} evening review${n === 1 ? '' : 's'}`,
+  bounties: n => `Finish ${n} real-life bounties`,
+  dungeon: n => `Focus for ${n} minutes in dungeons`,
+  offline: n => `Spend ${n} minutes offline on expeditions`,
+  cleared: n => `Clear every quest on ${n} days`,
+  streak: n => `Reach a ${n}-day streak`,
+};
+
+// Weekly treks: real routes, one a week in turn. The distance is set from your
+// own quests for the rest of the week, so clearing about 70% of them gets you there.
+export const TREKS = [
+  { id: 'sahara', name: 'Cross the Sahara', km: 4800, land: 'desert', color: '#E8B84A', about: 'The largest hot desert on Earth, about 4,800 km from the Atlantic to the Red Sea.' },
+  { id: 'camino', name: 'Walk the Camino de Santiago', km: 780, land: 'hills', color: '#8FD16F', about: 'Pilgrims have walked the French Way to Santiago for over a thousand years.' },
+  { id: 'nile', name: 'Follow the Nile', km: 6650, land: 'river', color: '#5FC8DC', about: 'From the heart of Africa to the Mediterranean, about 6,650 km of river.' },
+  { id: 'basecamp', name: 'Trek to Everest Base Camp', km: 130, land: 'snow', color: '#DCE6EE', about: 'From Lukla to the foot of the highest mountain on Earth and back, about 130 km.' },
+  { id: 'silkroad', name: 'Travel the Silk Road', km: 6400, land: 'desert', color: '#F2955A', about: 'Caravans carried silk, spices and ideas between China and the Mediterranean.' },
+  { id: 'inca', name: 'Hike the Inca Trail', km: 43, land: 'hills', color: '#4FE0A0', about: 'Stone steps through cloud forest, ending at the Sun Gate above Machu Picchu.' },
+  { id: 'amazon', name: 'Paddle the Amazon', km: 6400, land: 'river', color: '#3FA36E', about: 'The largest river on Earth by the water it carries, about 6,400 km long.' },
+];
+export const TREK = { share: 0.7, min: 60, gold: 50, goldPerRank: 25 };
