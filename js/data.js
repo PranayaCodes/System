@@ -124,6 +124,9 @@ export const TITLES = [
   { id: 'deep-diver', name: 'Deep Diver', about: 'Spent 10 hours in Dungeons' },
   { id: 'comeback', name: 'The Return', about: 'Cleared a day after a broken streak' },
   { id: 'reflector', name: 'Reflector', about: 'Wrote 7 evening reviews' },
+  { id: 'raider', name: 'Raider', about: 'Defeated your first raid boss' },
+  { id: 'warbringer', name: 'Warbringer', about: 'Defeated 8 raid bosses' },
+  { id: 'full-party', name: 'Full Party', about: 'Unlocked every ally' },
   { id: 'rank-D', name: 'D-Rank Player', about: 'Passed the D-rank exam' },
   { id: 'rank-C', name: 'C-Rank Player', about: 'Passed the C-rank exam' },
   { id: 'rank-B', name: 'B-Rank Player', about: 'Passed the B-rank exam' },
@@ -140,10 +143,12 @@ export const DUNGEON_PRESETS = [
 
 export const LEAVE_REASONS = ['Phone', 'Got tired', 'Interrupted', 'Lost interest', 'Other'];
 
+// Loot drops: rarer finds are worth more (weights add up to 100)
 export const LOOT = [
-  { name: 'Small gold pouch', min: 10, max: 20 },
-  { name: 'Gold pouch', min: 20, max: 30 },
-  { name: 'Heavy gold pouch', min: 30, max: 45 },
+  { name: 'Worn coin pouch', rarity: 'common', weight: 62, min: 10, max: 20 },
+  { name: 'Ranger\'s purse', rarity: 'rare', weight: 26, min: 20, max: 35 },
+  { name: 'Temple offering', rarity: 'epic', weight: 10, min: 40, max: 60 },
+  { name: 'Lost king\'s hoard', rarity: 'legendary', weight: 2, min: 90, max: 130 },
 ];
 
 export const REVIEW_PROMPTS = [
@@ -151,3 +156,54 @@ export const REVIEW_PROMPTS = [
   { id: 'bad', q: "What didn't go well?" },
   { id: 'next', q: 'What will you do better tomorrow?' },
 ];
+
+// Allies: original companions you unlock by grinding. One party slot,
+// two from B-rank. Each ally in your party gives a perk that grows with bond.
+export const RARITY = {
+  common: { name: 'Common', color: '#A9B6A2' },
+  rare: { name: 'Rare', color: '#5FC8DC' },
+  epic: { name: 'Epic', color: '#B79AF0' },
+  legendary: { name: 'Legendary', color: '#E8B84A' },
+};
+export const ALLIES = [
+  { id: 'rook', name: 'Rook', role: 'Brawler', rarity: 'common', color: '#D9452E',
+    about: 'Loud, reckless and always first through the door. Trains until his fists give out.',
+    unlock: { type: 'quests', n: 10 }, perk: { kind: 'stat', stats: ['STR'], base: 0.10 } },
+  { id: 'juno', name: 'Juno', role: 'Field medic', rarity: 'common', color: '#E0782E',
+    about: 'Patches everyone up, then lectures them about sleep and water.',
+    unlock: { type: 'reviews', n: 5 }, perk: { kind: 'stat', stats: ['VIT'], base: 0.10 } },
+  { id: 'kael', name: 'Kael', role: 'Swordsman', rarity: 'rare', color: '#3FA0E0',
+    about: 'Says almost nothing. Has not missed a morning of practice in years.',
+    unlock: { type: 'streak', n: 7 }, perk: { kind: 'stat', stats: ['FOC'], base: 0.10 } },
+  { id: 'mira', name: 'Mira', role: 'Strategist', rarity: 'rare', color: '#8F6AD8',
+    about: 'Reads three books at once and plans five moves ahead.',
+    unlock: { type: 'dungeonMin', n: 300 }, perk: { kind: 'stat', stats: ['INT'], base: 0.10 } },
+  { id: 'vex', name: 'Vex', role: 'Shadow', rarity: 'epic', color: '#C98CFF',
+    about: 'Nobody sees Vex arrive. The job is simply done, every single day.',
+    unlock: { type: 'cleared', n: 20 }, perk: { kind: 'gold', base: 0.10 } },
+  { id: 'tetsu', name: 'Tetsu', role: 'Guardian', rarity: 'epic', color: '#8C9AA8',
+    about: 'A wall of iron with a soft voice. Stands between you and a broken streak.',
+    unlock: { type: 'rank', rank: 'C' }, perk: { kind: 'shield', n: 1 } },
+  { id: 'bram', name: 'Bram', role: 'Old master', rarity: 'legendary', color: '#ECECE4',
+    about: 'Trained three generations of rangers. Only teaches those who keep showing up.',
+    unlock: { type: 'streak', n: 30 }, perk: { kind: 'stat', stats: ['SPR', 'SOC'], base: 0.10 } },
+  { id: 'sora', name: 'Sora', role: 'Rival', rarity: 'legendary', color: '#E8ECF2',
+    about: 'Always one step ahead, and never lets you forget it. Joins only when you catch up.',
+    unlock: { type: 'level', n: 30 }, perk: { kind: 'all', base: 0.05 } },
+];
+// Bond points needed for bond levels 1 to 5
+export const BOND_STEPS = [0, 20, 60, 120, 200];
+
+// Weekly raid bosses, one per week in turn. HP is set from your own quests
+// for the rest of the week, so clearing about 70% of them wins the fight.
+export const BOSSES = [
+  { id: 'idol', name: 'The Hollow Idol', kind: 'Stone guardian', color: '#4FE0A0',
+    about: 'A temple guardian that wakes when rangers grow lazy. Every quest you clear cracks the stone.' },
+  { id: 'rotwood', name: 'Rotwood', kind: 'Cursed tree', color: '#F2955A',
+    about: 'An old tree gone sour. It feeds on the days you skip and starves on the days you show up.' },
+  { id: 'mire', name: 'The Mire King', kind: 'Swamp lord', color: '#E8B84A',
+    about: 'Sits on his throne of mud and waits for you to give up. Do not give him the pleasure.' },
+  { id: 'moth', name: 'Ash Moth Queen', kind: 'Night terror', color: '#B79AF0',
+    about: 'Drawn to idle screens and late nights. Deep focus burns her wings.' },
+];
+export const RAID = { share: 0.7, minHp: 60, gold: 50, goldPerRank: 25, bond: 10 };

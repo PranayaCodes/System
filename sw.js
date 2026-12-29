@@ -1,5 +1,5 @@
 // Offline support: cache the app shell, serve it when there is no network.
-const CACHE = 'the-system-v3';
+const CACHE = 'the-system-v4';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/fonts.css', 'css/frames.css',

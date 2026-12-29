@@ -1,7 +1,7 @@
 {
   "name": "The System",
   "short_name": "System",
-  "description": "Turn your habits into quests on a pixel jungle expedition. Earn XP, level up your stats and rank up from Wanderer to Legend.",
+  "description": "Turn your habits into quests in a pixel jungle temple. Earn XP, unlock allies, beat weekly raid bosses and rank up from Wanderer to Legend.",
   "start_url": "./#today",
   "scope": "./",
   "display": "standalone",

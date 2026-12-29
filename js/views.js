@@ -1,7 +1,7 @@
 // Screens as HTML strings. Events are wired in app.js through data-act attributes.
-import { STATS, TIERS, SLOTS, RANKS, PACKS, TITLES, DUNGEON_PRESETS, REVIEW_PROMPTS, ANCHORS, RULES } from './data.js';
+import { STATS, TIERS, SLOTS, RANKS, PACKS, TITLES, DUNGEON_PRESETS, REVIEW_PROMPTS, ANCHORS, RULES, ALLIES, RARITY, BOSSES, BOND_STEPS, RAID } from './data.js';
 import * as E from './engine.js';
-import { icon, gadget, tabIcon, buddy, hero, heroFace, clearing, item, badge, coin, flower, plot, cave, radar, awning, STAT_COLOR } from './art.js';
+import { icon, gadget, tabIcon, buddy, hero, heroFace, clearing, item, badge, coin, flower, plot, cave, radar, awning, ally, bossArt, STAT_COLOR } from './art.js';
 import { esc } from './fx.js';
 
 const statName = id => STATS.find(s => s.id === id)?.name || id;
@@ -13,6 +13,7 @@ const buddyName = s => s.player.buddy || 'Onyx';
 export const TABS = [
   { id: 'today', name: 'Quests' },
   { id: 'dungeon', name: 'Dungeon' },
+  { id: 'party', name: 'Party' },
   { id: 'status', name: 'Status' },
   { id: 'shop', name: 'Shop' },
   { id: 'review', name: 'Review' },
@@ -75,7 +76,7 @@ export function tabs(route, s) {
   return `<div class="tabs">${TABS.map(t => tabLink(t, route, s)).join('')}</div>`;
 }
 function tabLink(t, route, s) {
-  const dot = (t.id === 'today' && s.penalty) || (t.id === 'status' && E.examReady(s));
+  const dot = (t.id === 'today' && s.penalty) || (t.id === 'status' && E.examReady(s)) || (t.id === 'party' && s.party.length < E.partySlots(s) && Object.keys(s.allies).length > s.party.length);
   return `<a class="tab" href="#${t.id}" ${route === t.id ? 'aria-current="page"' : ''}>${tabIcon(t.id, s.rank)}<span>${t.name}</span>${dot ? '<i class="badge-dot" aria-label="needs attention"></i>' : ''}</a>`;
 }
 
@@ -84,7 +85,7 @@ function heroCard(s, big) {
   const nx = E.nextRank(s);
   const m = mood(s);
   return `<section class="win hero">
-      <div class="scene-box">${clearing(s.rank, { mood: m.mood === 'cheer' ? 'cheer' : 'idle', buddyMood: m.mood === 'happy' ? 'idle' : m.mood })}</div>
+      <div class="scene-box">${clearing(s.rank, { mood: m.mood === 'cheer' ? 'cheer' : 'idle', buddyMood: m.mood === 'happy' ? 'idle' : m.mood, ally: s.party[0] || null })}</div>
       <div class="hero-name">${esc(s.player.name || 'Player')}</div>
       ${big ? `<button class="title-btn" data-act="titles-jump">${esc(titleName(s))}</button>` : ''}
       <div class="rankline">${badge(s.rank, 50)}<div class="rank-text"><b>${rank.id}-Rank ${rank.name}</b><span class="muted">${big ? (nx ? `Next rank at level ${nx.level}` : 'Highest rank') : `with ${esc(buddyName(s))}`}</span></div></div>
@@ -170,6 +171,7 @@ export function today(s, ui = {}) {
       <div class="row"><div><p class="date">${fmtDate(k)}</p><h1>${list.length && done === list.length ? 'All quests cleared' : 'Daily quests'}</h1></div>${flower(done, list.length)}</div>
     </header>
     ${banners.join('')}
+    ${raidStrip(s, ui.just)}
     ${list.length ? slots + (!d.one ? `<p class="page-note">Tap the star on your most important quest. Today's ONE Thing earns 1.5× XP.</p>` : '')
       : `<section class="win empty">${hero(s.rank, { size: 96 })}<h2>No quests for today</h2><p class="muted">Add a habit you want to build. Start small: a 2-minute version always counts.</p><button class="btn primary" data-act="new-quest">${icon('plus')}Add a quest</button></section>`}
     <div class="actions">
@@ -262,9 +264,9 @@ export function status(s) {
         <div class="fig"><b class="num" style="color:var(--river-d)">${s.streak.shields}</b><span>streak shields (1 for every 7 days)</span></div>
       </div>
       <h3 style="margin:18px 0 4px">Expedition map</h3>
-      <p class="note" style="margin-bottom:10px">Every fully cleared day turns a tile to gold. Last 16 weeks.</p>
+      <p class="note" style="margin-bottom:10px">Every fully cleared day lights up a tile. Last 16 weeks.</p>
       <div class="garden" role="img" aria-label="Map of the last 16 weeks">${cells}</div>
-      <div class="key"><span><i style="background:#F2B632"></i>All cleared</span><span><i style="background:#7CC456"></i>Some done</span><span><i style="background:#5B8FC4"></i>Rest day</span><span><i style="background:#8A6A42"></i>Not explored</span></div>
+      <div class="key"><span><i style="background:var(--jade)"></i>All cleared</span><span><i style="background:#1F6B48"></i>Some done</span><span><i style="background:#2C4A66"></i>Rest day</span><span><i style="background:#1A2620;box-shadow:inset 0 0 0 1px var(--edge)"></i>Not explored</span></div>
     </section>
 
     <section class="win" id="titles">
@@ -280,6 +282,116 @@ export function status(s) {
       <div class="win-h">${icon('map')}<h2>Explorer ranks</h2></div>
       <div class="stat-list">${RANKS.map(r => `<div class="stat-row" style="opacity:${E.rankIndex(r.id) <= E.rankIndex(s.rank) ? 1 : .6}">${badge(r.id, 40)}<div><b>${r.id}-Rank ${r.name}</b><span>${r.exam ? `From level ${r.level}, then pass a ${r.exam.len}-day exam` : 'Where every explorer starts'}</span></div><span>${r.id === s.rank ? '<span class="tag green">Now</span>' : ''}</span></div>`).join('')}</div>
       <p class="note" style="margin-top:10px">Level ${L.level} now. Your gear upgrades with each rank. XP and stats are never taken away.</p>
+    </section>`;
+}
+
+// ---------- Party: weekly raid and allies ----------
+const allyOf = id => ALLIES.find(a => a.id === id);
+const pct = v => `${Math.round(v * 100)}%`;
+function perkText(a, bond) {
+  const v = E.perkValue(a, bond);
+  switch (a.perk.kind) {
+    case 'stat': return `+${pct(v)} XP on ${a.perk.stats.map(statName).join(' and ')} quests`;
+    case 'gold': return `+${pct(v)} Gold from quests`;
+    case 'shield': return `Holds ${v} extra streak shield (${RULES.shieldMax + v} in total)`;
+    case 'all': return `+${pct(v)} XP on every quest`;
+    default: return '';
+  }
+}
+function unlockText(a) {
+  const u = a.unlock;
+  switch (u.type) {
+    case 'quests': return `Complete ${u.n} quests`;
+    case 'reviews': return `Write ${u.n} evening reviews`;
+    case 'streak': return `Reach a ${u.n}-day streak`;
+    case 'dungeonMin': return `Spend ${u.n} minutes in the dungeon`;
+    case 'cleared': return `Fully clear ${u.n} days`;
+    case 'rank': return `Reach ${u.rank}-rank (${RANKS.find(r => r.id === u.rank).name})`;
+    case 'level': return `Reach level ${u.n}`;
+    default: return '';
+  }
+}
+function bondBar(bond) {
+  const L = E.bondLevel(bond);
+  const lo = BOND_STEPS[L - 1], hi = BOND_STEPS[L];
+  const fill = hi ? ((bond - lo) / (hi - lo)) * 100 : 100;
+  return `<div class="bond"><span>Bond ${L}</span><div class="bar lav"><i style="width:${fill}%"></i></div><span class="muted">${hi ? `${bond}/${hi}` : 'Max'}</span></div>`;
+}
+const rarityTag = a => `<span class="tag rarity" style="--rc:${RARITY[a.rarity].color}">${RARITY[a.rarity].name}</span>`;
+
+export function raidStrip(s, just) {
+  const b = E.bossOf(s);
+  if (!b) return '';
+  const r = s.raid;
+  const left = E.raidLeft(s);
+  return `<a class="win raid-strip ${r.won ? 'good' : ''} ${just && !r.won ? 'hit' : ''}" href="#party" style="--bc:${b.color}">
+    ${bossArt(b.id, { size: 56, beaten: r.won, label: b.name })}
+    <div><b>${r.won ? `${esc(b.name)} defeated` : `Raid: ${esc(b.name)}`}</b>
+      <div class="hp"><i style="width:${(left / r.hp) * 100}%"></i></div>
+      <span class="muted">${r.won ? 'Chest claimed. A new boss arrives on Monday.' : `${n(left)} HP left. Your XP is your damage.`}</span></div>
+  </a>`;
+}
+
+export function party(s, ui = {}) {
+  const b = E.bossOf(s);
+  const r = s.raid;
+  const days = E.raidDaysLeft();
+  const slots = E.partySlots(s);
+  const owned = ALLIES.filter(a => s.allies[a.id]);
+  const left = E.raidLeft(s);
+  const raid = b ? `<section class="win raid ${r.won ? 'good' : 'danger'}" style="--bc:${b.color}">
+      <div class="win-h">${icon('crown')}<h2>Weekly raid</h2><span class="tag ${r.won ? 'green' : 'amber'}">${r.won ? 'Cleared' : `${days} day${days === 1 ? '' : 's'} left`}</span></div>
+      <div class="raid-stage ${ui.hit ? 'hit' : ''}">${bossArt(b.id, { size: 190, beaten: r.won, label: b.name })}</div>
+      <h3 class="boss-name">${esc(b.name)}</h3>
+      <p class="boss-kind">${esc(b.kind)}</p>
+      <div class="hp big" role="img" aria-label="${n(left)} of ${n(r.hp)} HP left"><i style="width:${(left / r.hp) * 100}%"></i><span>${n(left)} / ${n(r.hp)} HP</span></div>
+      <p class="note">${r.won
+        ? `Defeated. You earned ${n(r.reward?.gold || 0)} Gold${r.reward?.party.length ? ` and ${r.reward.party.map(id => allyOf(id)?.name).join(' and ')} gained ${RAID.bond} bond` : ''}. A new boss arrives on Monday.`
+        : `${esc(b.about)} Every XP you earn this week deals one point of damage. Clearing about 70% of your quests is enough to win.`}</p>
+      ${s.trophies.length ? `<p class="note">Bosses defeated so far: <b style="color:var(--gold)">${s.trophies.length}</b></p>` : ''}
+    </section>` : '';
+
+  const members = Array.from({ length: slots }, (_, i) => {
+    const a = allyOf(s.party[i]);
+    if (!a) return `<div class="member empty"><span class="slot-art">${icon('plus')}</span><div><b>Empty slot</b><span class="muted">${owned.length > s.party.length ? 'Pick an ally below.' : 'Unlock an ally to fill it.'}</span></div></div>`;
+    const mine = s.allies[a.id];
+    return `<div class="member" style="--rc:${RARITY[a.rarity].color}">${ally(a.id, { size: 72, label: a.name })}
+      <div><b>${esc(a.name)} <span class="role">${esc(a.role)}</span></b><span class="perk">${perkText(a, mine.bond)}</span>${bondBar(mine.bond)}</div>
+      <button class="btn small leave" data-act="party-leave" data-id="${a.id}" aria-label="Remove ${esc(a.name)} from your party" title="Remove from party">${icon('x')}</button></div>`;
+  }).join('');
+
+  const roster = ALLIES.map(a => {
+    const mine = s.allies[a.id];
+    const inParty = s.party.includes(a.id);
+    if (!mine) {
+      const p = E.allyProgress(s, a);
+      return `<div class="ally-card locked" style="--rc:${RARITY[a.rarity].color}">
+        ${ally(a.id, { size: 76, locked: true })}
+        <b>${esc(a.name)}</b><span class="role">${esc(a.role)}</span>${rarityTag(a)}
+        <span class="how">${icon('lock')}${unlockText(a)}</span>
+        <div class="bar"><i style="width:${Math.min(100, (p.have / p.need) * 100)}%"></i></div>
+        <span class="muted small">${a.unlock.type === 'rank' ? `You are ${s.rank}-rank now` : `${n(Math.min(p.have, p.need))} / ${n(p.need)}`}</span>
+      </div>`;
+    }
+    return `<div class="ally-card ${inParty ? 'active' : ''}" style="--rc:${RARITY[a.rarity].color}">
+      ${ally(a.id, { size: 76, label: a.name })}
+      <b>${esc(a.name)}</b><span class="role">${esc(a.role)}</span>${rarityTag(a)}
+      <p class="about">${esc(a.about)}</p>
+      <span class="perk">${perkText(a, mine.bond)}</span>
+      ${inParty ? '<span class="tag green">In your party</span>' : `<button class="btn small ${s.party.length < slots ? 'good' : ''}" data-act="party-join" data-id="${a.id}">${s.party.length < slots ? 'Add to party' : 'Swap in'}</button>`}
+    </div>`;
+  }).join('');
+
+  return `<header class="page-h"><p class="date">Allies and raids</p><h1>Party</h1></header>
+    ${raid}
+    <section class="win">
+      <div class="win-h">${icon('shield')}<h2>Your party</h2><span class="tag">${s.party.length} of ${slots}</span></div>
+      <div class="members">${members}</div>
+      <p class="note">Allies in your party give their perk and grow their bond with every quest you clear. Higher bond makes the perk stronger.${slots < 2 ? ' A second slot opens at B-rank.' : ''}</p>
+    </section>
+    <section class="win">
+      <div class="win-h">${icon('star')}<h2>Allies</h2><span class="tag purple">${owned.length} of ${ALLIES.length}</span></div>
+      <div class="roster">${roster}</div>
     </section>`;
 }
 

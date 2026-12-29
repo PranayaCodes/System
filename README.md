@@ -15,6 +15,9 @@ The look is a jungle expedition at night, drawn in pixel art: a hooded ranger wh
 - **Shop**: spend Gold on real-life rewards you set yourself, with optional weekly limits.
 - **Evening review**: three short questions each night, with past answers saved.
 - **Titles, loot drops, a 16-week expedition map** and a companion who tells you what to do next.
+- **Allies**: eight original companions in classic anime roles (brawler, field medic, swordsman, strategist, shadow, guardian, old master, rival). Each one unlocks through real effort, such as a 7-day streak, 300 dungeon minutes or C-rank. An ally in your party gives a perk (more XP for a stat, more Gold, an extra shield) that grows with bond. A second party slot opens at B-rank.
+- **Weekly raids**: every Monday a new boss appears (four take turns). Its HP is 70% of the XP your scheduled quests are worth that week, and every XP you earn deals one point of damage. Beat it for a Gold chest and bond for your party. If it gets away, there is no penalty.
+- **Loot rarity**: quest drops come in four tiers, from common coin pouches to a rare legendary hoard.
 
 The design choices are based on habit and motivation research, collected in [`docs/knowledge-base.md`](docs/knowledge-base.md) and [`docs/psychology-and-design.md`](docs/psychology-and-design.md).
 
@@ -37,10 +40,10 @@ Your progress is saved in the browser (localStorage). When the app runs as a cla
 | `index.html` | Page shell |
 | `css/app.css` | All styles |
 | `css/frames.css` | Pixel panel and button frames, made by `tools/frames.py` |
-| `js/engine.js` | Game rules: XP, levels, streaks, penalties, exams, dungeons, shop |
+| `js/engine.js` | Game rules: XP, levels, streaks, penalties, exams, dungeons, shop, allies, raids |
 | `js/data.js` | Ranks, stats, quest packs, titles, loot and other content |
 | `js/views.js` | Every screen, as HTML |
-| `js/art.js` | Every picture: pixel sprites drawn as SVG |
+| `js/art.js` | Every picture: pixel sprites drawn as SVG, including allies and raid bosses |
 | `js/fx.js` | Toasts, celebrations, particles, fireflies |
 | `js/sound.js` | Small synthesized sounds (Web Audio) |
 | `js/store.js` | Saving, migration and optional cloud sync |

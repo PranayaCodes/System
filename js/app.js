@@ -2,10 +2,10 @@
 import * as E from './engine.js';
 import * as Store from './store.js';
 import * as V from './views.js';
-import { PACKS, RANKS, DUNGEON_PRESETS, TITLES } from './data.js';
+import { PACKS, RANKS, DUNGEON_PRESETS, TITLES, ALLIES, BOSSES, RARITY } from './data.js';
 import { toast, celebrate, floatText, burst, motes, esc } from './fx.js';
 import { play, buzz, unlockAudio, setSound } from './sound.js';
-import { hills, cloud } from './art.js';
+import { hills, cloud, ally, bossArt, hero } from './art.js';
 
 let s = null;
 const ui = { preset: '50', draft: null };
@@ -63,19 +63,46 @@ const MILESTONE_LINES = {
   365: 'A whole year. You are not the same Player who started.',
 };
 
+const bossName = id => BOSSES.find(b => b.id === id)?.name || 'the boss';
+
 // ---------- feedback for engine events ----------
 function feedback(events, from) {
   const rank = E.rankOf(s);
+  // Several allies at once (an old save, or a big day): one moment for all
+  const joined = events.filter(e => e.type === 'ally');
+  if (joined.length > 1) {
+    events = events.filter(e => e.type !== 'ally');
+    const list = joined.map(e => ALLIES.find(a => a.id === e.id));
+    play('level');
+    celebrate({ kind: 'ally', kicker: 'New allies', title: `${list.length} allies join you`, text: `${list.map(a => `${a.name} the ${a.role.toLowerCase()}`).join(', ')}. Pick who fights beside you on the Party screen.`, color: '#B79AF0', bg: '#1A1A2A', button: 'Meet them', art: `<div class="duo">${list.slice(0, 3).map(a => ally(a.id, { size: 104, label: a.name })).join('')}</div>` });
+  }
   for (const e of events) {
     switch (e.type) {
       case 'quest': {
         play(e.kind === 'full' ? 'quest' : 'min'); buzz();
         floatText(from, `+${e.xp} XP`);
         if (from) { const r = from.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, null, e.kind === 'full' ? 18 : 8); }
-        toast({ title: e.kind === 'full' ? 'Quest complete' : 'Tiny version done', tone: 'good', lines: [`+${e.xp} XP`, `+${e.gold} Gold`, `${e.stat} +${e.pts}`, ...(e.bonus ? [`+${e.bonus} comeback bonus`] : []), ...(e.capped ? ['Daily soft cap: recovery is part of training'] : [])] });
+        toast({ title: e.kind === 'full' ? 'Quest complete' : 'Tiny version done', tone: 'good', lines: [`+${e.xp} XP`, `+${e.gold} Gold`, `${e.stat} +${e.pts}`, ...(e.raid ? [`${e.raid} damage to ${bossName(s.raid?.boss)}`] : []), ...(e.bonus ? [`+${e.bonus} comeback bonus`] : []), ...(e.capped ? ['Daily soft cap: recovery is part of training'] : [])] });
         break;
       }
-      case 'loot': play('loot'); toast({ title: `Loot found: ${e.name}`, tone: 'rare', ic: 'spark', lines: [`+${e.gold} Gold`] }); break;
+      case 'loot': play('loot'); toast({ title: `${RARITY[e.rarity]?.name || 'Common'} loot: ${e.name}`, tone: { common: 'sys', rare: 'sys', epic: 'rare', legendary: 'gold' }[e.rarity] || 'rare', ic: 'spark', lines: [`+${e.gold} Gold`], ms: e.rarity === 'legendary' ? 4500 : 2600 }); if (e.rarity === 'legendary') burst(innerWidth / 2, innerHeight / 3, null, 50); break;
+      case 'ally': {
+        const a = ALLIES.find(x => x.id === e.id);
+        play('level');
+        celebrate({ kind: 'ally', kicker: `${RARITY[a.rarity].name} ally`, title: `${a.name} joins you`, text: `${a.role}. ${a.about} ${e.joined ? 'Already in your party.' : 'Add them to your party from the Party screen.'}`, color: RARITY[a.rarity].color, bg: '#1A1A2A', button: 'Welcome', art: `<div class="duo">${hero(s.rank, { size: 130, mood: 'cheer' })}${ally(a.id, { size: 130, label: a.name })}</div>` });
+        break;
+      }
+      case 'bond': { const a = ALLIES.find(x => x.id === e.id); toast({ title: `Bond with ${a.name}: level ${e.level}`, tone: 'rare', ic: 'star', lines: ['Their perk just got stronger.'] }); break; }
+      case 'party': play(e.on ? 'quest' : 'min'); break;
+      case 'raid-new': toast({ title: e.first ? `Raid boss: ${bossName(e.boss)}` : `A new raid boss appears: ${bossName(e.boss)}`, tone: 'danger', ic: 'crown', lines: [`${e.hp} HP. Every XP you earn this week is damage.`], ms: 4500 }); break;
+      case 'raid-escaped': toast({ title: `${bossName(e.boss)} got away`, tone: 'warn', ic: 'crown', lines: [`It had ${e.left} HP left. No penalty, a new boss is here.`], ms: 4500 }); break;
+      case 'raid-won': {
+        const b = BOSSES.find(x => x.id === e.boss);
+        const names = e.party.map(id => ALLIES.find(a => a.id === id)?.name).filter(Boolean);
+        play('level');
+        celebrate({ kind: 'raid', kicker: 'Raid cleared', title: `${b.name} falls`, text: `+${e.gold} Gold from the raid chest.${names.length ? ` ${names.join(' and ')} fought beside you.` : ''} A new boss arrives on Monday.`, color: b.color, bg: '#2A1616', button: 'Claim', art: `<div class="duo">${hero(s.rank, { size: 130, mood: 'cheer' })}${bossArt(b.id, { size: 150, beaten: true, label: b.name })}</div>` });
+        break;
+      }
       case 'day-cleared': toast({ title: 'All daily quests cleared', tone: 'good', ic: 'flame', lines: [`Streak: ${e.streak} day${e.streak === 1 ? '' : 's'}`] }); break;
       case 'level': play('level'); celebrate({ kind: 'level', kicker: 'Level up', title: `Level ${e.level}`, text: LEVEL_LINES[e.level % LEVEL_LINES.length], rank: s.rank, color: '#E8B84A', bg: '#2A2410' }); break;
       case 'exam-ready': toast({ title: `${e.rank}-rank exam unlocked`, tone: 'rare', ic: 'crown', lines: ['Start it from the Quests or Status screen.'], ms: 4000 }); break;
@@ -172,6 +199,13 @@ const ACTIONS = {
   'delete-item': () => { s.shop = s.shop.filter(x => x.id !== ui.draft?.id); closeSheet(); commit(); },
   buy: (el) => commit(E.buy(s, el.dataset.id)),
   'set-title': (el) => { s.title = el.dataset.id; commit(); },
+  'party-join': (el) => {
+    let ev = E.joinParty(s, el.dataset.id);
+    // Party full: swap out the member who joined first
+    if (ev[0]?.type === 'error' && s.party.length) { E.leaveParty(s, s.party[0]); ev = E.joinParty(s, el.dataset.id); }
+    commit(ev);
+  },
+  'party-leave': (el) => commit(E.leaveParty(s, el.dataset.id)),
   'titles-jump': () => $('titles')?.scrollIntoView({ behavior: 'smooth' }),
   settings: () => openSheet(V.settingsSheet(s, Store.syncStatus())),
   export: async () => {

@@ -1,7 +1,7 @@
 // Game rules. Every function changes the state in place and returns a list
 // of events for the UI to celebrate. No DOM code here.
 import {
-  STATS, TIERS, RANKS, RULES, STREAK_STEPS, MILESTONES, PACKS, SHOP_DEFAULTS, TITLES, LOOT,
+  STATS, TIERS, RANKS, RULES, STREAK_STEPS, MILESTONES, PACKS, SHOP_DEFAULTS, TITLES, LOOT, ALLIES, BOND_STEPS, BOSSES, RAID,
 } from './data.js';
 
 // ---------- dates (always local time, never UTC) ----------
@@ -39,6 +39,10 @@ export function newState() {
     dungeon: null,
     dungeonMinutes: 0,
     reviews: 0,
+    allies: {},
+    party: [],
+    raid: null,
+    trophies: [],
   };
 }
 
@@ -147,6 +151,7 @@ export function questXp(s, q, kind, k = today()) {
   let m = streakMult(s.streak.cur);
   if (s.days[k]?.one === q.id) m *= 1.5;
   if (q.keystone) m *= 1.2;
+  m *= 1 + allyBoost(s, 'stat', q.stat) + allyBoost(s, 'all');
   m = Math.min(m, RULES.multCap);
   return { raw, mult: m, xp: Math.round(raw * m) };
 }
@@ -162,19 +167,23 @@ export function complete(s, questId, kind = 'full', rnd = Math.random) {
   let bonus = 0;
   if (s.comeback) { bonus = RULES.comebackXp; s.comeback = false; }
   const got = addXp(s, k, calc.xp + bonus);
-  let gold = Math.round(got.xp * RULES.goldPerXp);
+  let gold = Math.round(got.xp * RULES.goldPerXp * (1 + allyBoost(s, 'gold')));
   let loot = null;
   if (rnd() < (kind === 'full' ? RULES.lootFull : RULES.lootMin)) {
-    const l = LOOT[Math.floor(rnd() * LOOT.length)];
-    loot = { name: l.name, gold: l.min + Math.floor(rnd() * (l.max - l.min + 1)) };
+    let roll = rnd() * 100;
+    const l = LOOT.find(x => (roll -= x.weight) < 0) || LOOT[0];
+    loot = { name: l.name, rarity: l.rarity, gold: l.min + Math.floor(rnd() * (l.max - l.min + 1)) };
     gold += loot.gold;
   }
   const pts = kind === 'full' ? Math.max(1, Math.round(TIERS[q.tier].xp / 10)) : 1;
   s.gold += gold;
   s.stats[q.stat] += pts;
-  d.done[questId] = { kind, xp: got.xp, gold, pts, stat: q.stat, at: Date.now() };
+  const bond = kind === 'full' ? 2 : 1;
+  d.done[questId] = { kind, xp: got.xp, gold, pts, stat: q.stat, at: Date.now(), bond, party: [...s.party] };
   const ev = [{ type: 'quest', name: q.name, kind, xp: got.xp, gold, stat: q.stat, pts, mult: calc.mult, bonus, capped: got.capped }];
   if (loot) ev.push({ type: 'loot', ...loot });
+  ev.push(...addBond(s, bond));
+  ev.push(...hitRaid(s, got.xp, ev[0]));
   if (!wasCleared && isCleared(s, k)) ev.push({ type: 'day-cleared', streak: liveStreak(s) });
   return [...ev, ...levelEvents(s, beforeXp), ...checkTitles(s)];
 }
@@ -187,6 +196,8 @@ export function undo(s, questId) {
   d.xp = Math.max(0, d.xp - r.xp);
   s.gold = Math.max(0, s.gold - r.gold);
   s.stats[r.stat] = Math.max(0, s.stats[r.stat] - r.pts);
+  for (const id of r.party || []) if (s.allies[id]) s.allies[id].bond = Math.max(0, s.allies[id].bond - (r.bond || 0));
+  unhitRaid(s, r.xp);
   delete d.done[questId];
   return [{ type: 'undo' }];
 }
@@ -203,7 +214,8 @@ export function grant(s, xp, k = today()) {
   const beforeXp = s.xp;
   const got = addXp(s, k, xp);
   s.gold += Math.round(got.xp * RULES.goldPerXp);
-  return [{ type: 'grant', xp: got.xp }, ...levelEvents(s, beforeXp), ...checkTitles(s)];
+  const ev = [{ type: 'grant', xp: got.xp }];
+  return [...ev, ...hitRaid(s, got.xp, ev[0]), ...levelEvents(s, beforeXp), ...checkTitles(s)];
 }
 
 // ---------- penalty ----------
@@ -219,7 +231,7 @@ export function completePenalty(s) {
 export function rollover(s) {
   const t = today();
   if (!s.onboarded) return [];
-  if (!s.lastProcessed) { s.lastProcessed = addDays(t, -1); return []; }
+  if (!s.lastProcessed) { s.lastProcessed = addDays(t, -1); return ensureRaid(s); }
   const ev = [];
   let missRun = 0;
   let lastMiss = null;
@@ -239,7 +251,7 @@ export function rollover(s) {
       s.streak.wounded = false;
       s.streak.best = Math.max(s.streak.best, s.streak.cur);
       s.stats.DIS += 1;
-      if (s.streak.cur % 7 === 0 && s.streak.shields < RULES.shieldMax) {
+      if (s.streak.cur % 7 === 0 && s.streak.shields < shieldMax(s)) {
         s.streak.shields++;
         ev.push({ type: 'shield-earned', shields: s.streak.shields });
       }
@@ -279,7 +291,7 @@ export function rollover(s) {
     s.penalty = { date: t, missed: lastMiss.missed, loss };
     ev.push({ type: 'penalty', loss, missed: lastMiss.missed });
   }
-  return [...ev, ...checkTitles(s)];
+  return [...ev, ...ensureRaid(s), ...checkTitles(s)];
 }
 
 function judgeExam(s, cleared, ev) {
@@ -327,7 +339,8 @@ function dungeonClear(s, at) {
   s.stats.FOC += pts;
   s.dungeonMinutes += g.focus;
   d.dungeons.push({ min: g.focus, ok: true, at });
-  const ev = [{ type: 'dungeon-clear', min: g.focus, xp: got.xp, gold, pts, counted }, ...levelEvents(s, beforeXp)];
+  const ev = [{ type: 'dungeon-clear', min: g.focus, xp: got.xp, gold, pts, counted }];
+  ev.push(...levelEvents(s, beforeXp), ...addBond(s, Math.round(counted / 15)), ...hitRaid(s, got.xp, ev[0]));
   const link = g.link;
   s.dungeon = { phase: 'rest', rest: g.rest, start: at, ends: at + g.rest * 60000, link: null };
   // complete() reports its own level-ups, so each level is celebrated once
@@ -360,7 +373,8 @@ export function saveReview(s, answers) {
   const got = addXp(s, k, 10);
   s.gold += Math.round(got.xp * RULES.goldPerXp);
   s.stats.SPR += 1;
-  return [{ type: 'review-saved', first, xp: got.xp }, ...levelEvents(s, beforeXp), ...checkTitles(s)];
+  const ev = [{ type: 'review-saved', first, xp: got.xp }];
+  return [...ev, ...hitRaid(s, got.xp, ev[0]), ...levelEvents(s, beforeXp), ...checkTitles(s)];
 }
 
 // ---------- shop ----------
@@ -400,7 +414,83 @@ export function checkTitles(s) {
   if (Object.values(s.days).some(d => d.dungeons.some(x => x.ok))) unlock(s, 'gate-diver', ev);
   if (s.dungeonMinutes >= 600) unlock(s, 'deep-diver', ev);
   if (s.reviews >= 7) unlock(s, 'reflector', ev);
+  if (s.trophies.length >= 1) unlock(s, 'raider', ev);
+  if (s.trophies.length >= 8) unlock(s, 'warbringer', ev);
+  const allyEv = checkAllies(s);
+  if (ALLIES.every(a => s.allies[a.id])) unlock(s, 'full-party', allyEv);
+  return [...ev, ...allyEv];
+}
+
+// ---------- allies ----------
+export const bondLevel = pts => BOND_STEPS.filter(n => pts >= n).length;
+export const partySlots = s => (rankIndex(s.rank) >= 3 ? 2 : 1);
+export const shieldMax = s => RULES.shieldMax + allyBoost(s, 'shield');
+export function perkValue(a, bond) {
+  if (a.perk.kind === 'shield') return a.perk.n;
+  return a.perk.base * (1 + 0.25 * (bondLevel(bond) - 1));
+}
+// Sum of the perks of party members that match a kind (and stat)
+export function allyBoost(s, kind, stat) {
+  let v = 0;
+  for (const id of s.party || []) {
+    const a = ALLIES.find(x => x.id === id);
+    const mine = s.allies?.[id];
+    if (!a || !mine || a.perk.kind !== kind) continue;
+    if (kind === 'stat' && !a.perk.stats.includes(stat)) continue;
+    v += perkValue(a, mine.bond);
+  }
+  return v;
+}
+export function allyProgress(s, a) {
+  const u = a.unlock;
+  switch (u.type) {
+    case 'quests': return { have: Object.values(s.days).reduce((n, d) => n + Object.keys(d.done).length, 0), need: u.n };
+    case 'reviews': return { have: s.reviews, need: u.n };
+    case 'streak': return { have: Math.max(s.streak.best, liveStreak(s)), need: u.n };
+    case 'dungeonMin': return { have: s.dungeonMinutes, need: u.n };
+    case 'cleared': return { have: s.streak.total + (isCleared(s, today()) ? 1 : 0), need: u.n };
+    case 'rank': return { have: Math.max(0, rankIndex(s.rank)), need: rankIndex(u.rank) };
+    case 'level': return { have: levelInfo(s.xp).level, need: u.n };
+    default: return { have: 0, need: 1 };
+  }
+}
+export function checkAllies(s) {
+  const ev = [];
+  if (!s.onboarded) return ev;
+  for (const a of ALLIES) {
+    if (s.allies[a.id]) continue;
+    const p = allyProgress(s, a);
+    if (p.have < p.need) continue;
+    s.allies[a.id] = { at: Date.now(), bond: 0 };
+    // A new ally fills an empty party slot on their own
+    if (s.party.length < partySlots(s)) s.party.push(a.id);
+    ev.push({ type: 'ally', id: a.id, joined: s.party.includes(a.id) });
+  }
   return ev;
+}
+function addBond(s, pts) {
+  const ev = [];
+  if (!pts) return ev;
+  for (const id of s.party) {
+    const mine = s.allies[id];
+    if (!mine) continue;
+    const before = bondLevel(mine.bond);
+    mine.bond += pts;
+    const after = bondLevel(mine.bond);
+    if (after > before) ev.push({ type: 'bond', id, level: after });
+  }
+  return ev;
+}
+export function joinParty(s, id) {
+  if (!s.allies[id] || s.party.includes(id)) return [];
+  if (s.party.length >= partySlots(s)) return [{ type: 'error', text: `Your party is full. Remove someone first.` }];
+  s.party.push(id);
+  return [{ type: 'party', id, on: true }];
+}
+export function leaveParty(s, id) {
+  if (!s.party.includes(id)) return [];
+  s.party = s.party.filter(x => x !== id);
+  return [{ type: 'party', id, on: false }];
 }
 
 // ---------- history helpers for charts ----------
@@ -412,4 +502,65 @@ export function dayStatus(s, k) {
   const n = list.filter(q => d.done[q.id]).length;
   if (n === list.length) return 'clear';
   return n ? 'part' : 'none';
+}
+
+// ---------- weekly raid ----------
+// Weeks start on Monday
+export const weekStart = k => addDays(k, -((weekday(k) + 6) % 7));
+export const bossOf = s => BOSSES.find(b => b.id === s.raid?.boss) || null;
+export const raidLeft = s => (s.raid ? Math.max(0, s.raid.hp - s.raid.dmg) : 0);
+export const raidDaysLeft = (k = today()) => 7 - ((weekday(k) + 6) % 7);
+
+// HP = 70% of the XP your scheduled quests are worth from today to Sunday
+export function raidHp(s, from = today()) {
+  const end = addDays(weekStart(from), 6);
+  let total = 0;
+  for (let k = from; k <= end; k = addDays(k, 1)) for (const q of scheduled(s, k)) total += TIERS[q.tier].xp;
+  return Math.max(RAID.minHp, Math.round((total * RAID.share) / 10) * 10);
+}
+
+export function ensureRaid(s) {
+  if (!s.onboarded) return [];
+  const t = today();
+  const w = weekStart(t);
+  if (s.raid && s.raid.week === w) return [];
+  const ev = [];
+  const old = s.raid;
+  if (old && !old.won && old.dmg > 0) ev.push({ type: 'raid-escaped', boss: old.boss, left: old.hp - old.dmg });
+  const weeks = Math.round((parseKey(w) - parseKey('2024-01-01')) / (7 * 864e5));
+  const boss = BOSSES[((weeks % BOSSES.length) + BOSSES.length) % BOSSES.length];
+  s.raid = { week: w, boss: boss.id, hp: raidHp(s, t), dmg: 0, won: false, reward: null };
+  ev.push({ type: 'raid-new', boss: boss.id, hp: s.raid.hp, first: !old });
+  return ev;
+}
+
+// Every XP point you earn this week is one point of damage
+function hitRaid(s, xp, src) {
+  const r = s.raid;
+  if (!r || r.won || !xp || r.week !== weekStart(today())) return [];
+  r.dmg += xp;
+  if (src) src.raid = xp;
+  if (r.dmg < r.hp) return [];
+  r.won = true;
+  const gold = RAID.gold + RAID.goldPerRank * Math.max(0, rankIndex(s.rank));
+  s.gold += gold;
+  const party = [...s.party];
+  r.reward = { gold, bond: RAID.bond, party };
+  s.trophies.push({ boss: r.boss, week: r.week });
+  return [{ type: 'raid-won', boss: r.boss, gold, party }, ...addBond(s, RAID.bond)];
+}
+
+// Undo takes the damage back, and the reward too if the boss gets back up
+function unhitRaid(s, xp) {
+  const r = s.raid;
+  if (!r || r.week !== weekStart(today())) return;
+  r.dmg = Math.max(0, r.dmg - xp);
+  if (r.won && r.dmg < r.hp && r.reward) {
+    s.gold = Math.max(0, s.gold - r.reward.gold);
+    for (const id of r.reward.party) if (s.allies[id]) s.allies[id].bond = Math.max(0, s.allies[id].bond - r.reward.bond);
+    const i = s.trophies.findIndex(x => x.week === r.week && x.boss === r.boss);
+    if (i >= 0) s.trophies.splice(i, 1);
+    r.won = false;
+    r.reward = null;
+  }
 }

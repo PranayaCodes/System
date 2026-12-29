@@ -86,7 +86,7 @@ function next() {
   el.setAttribute('aria-label', c.title);
   el.style.setProperty('--mc', c.color || '#FFC94A');
   if (c.bg) el.style.setProperty('--mbg', c.bg);
-  const art = c.kind === 'rank'
+  const art = c.art ? c.art : c.kind === 'rank'
     ? `<div class="duo">${badge(c.rank, 96)}${hero(c.rank, { size: 150, mood: 'cheer' })}</div>`
     : `<div class="duo">${hero(c.rank, { size: 150, mood: 'cheer' })}${buddy(c.rank, { size: 104, mood: c.mood || 'cheer' })}</div>`;
   el.innerHTML = `<div class="rays"></div>
