@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The System</title>
+<meta name="claude:search" content="The System is a game-style habit and productivity app with a pixel-art jungle expedition theme. You turn daily habits into quests, open treasure chests to earn XP and Gold, level up seven life stats, keep streaks, run focus timers called Dungeons inside a jungle temple, and spend Gold on real-life rewards. Your explorer gears up from Wanderer to Legend as you rank up, with a monkey companion that cheers you on. The jungle follows the time of day.">
+<meta name="description" content="Turn your habits into quests. Earn XP, level up your stats and rank up from E to S.">
+<meta name="theme-color" content="#225A32">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preload" href="fonts/jersey10.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/atkinson-hyperlegible-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/frames.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="scene" aria-hidden="true"></div>
+<canvas id="motes" aria-hidden="true"></canvas>
+<div id="shell">
+  <aside id="side" aria-label="Status window"></aside>
+  <header id="hud"></header>
+  <main id="main" tabindex="-1">
+    <div class="boot"><p>The System is waking up…</p></div>
+  </main>
+  <nav id="tabs" aria-label="Main"></nav>
+</div>
+<div id="sheet-root"></div>
+<div id="toasts" aria-live="polite"></div>
+<noscript><p class="noscript">The System needs JavaScript to run.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
