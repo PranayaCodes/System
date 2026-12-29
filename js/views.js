@@ -563,8 +563,36 @@ export function leaveSheet(s) {
   </div>`;
 }
 
-export function settingsSheet(s, sync) {
-  const syncText = { local: 'Saved on this device.', syncing: 'Syncing to your claude.ai account…', synced: 'Synced to your claude.ai account. Open it on any device.', offline: "Couldn't reach your claude.ai account. Saved on this device and will try again." }[sync] || '';
+// ---------- sign-in (website with Google) ----------
+// Google's own "G" mark, as its sign-in button guidelines ask
+const GOOGLE_G = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
+const googleBtn = (busy = false) => `<button type="button" class="gsi" data-act="google" ${busy ? 'disabled' : ''}>${GOOGLE_G}<span>${busy ? 'Opening Google…' : 'Continue with Google'}</span></button>`;
+
+export function signIn(a = {}) {
+  return `<section class="ob-step ob-intro signin">
+      <div class="duo">${hero('S', { size: 170, label: 'A hooded ranger in legend gear' })}${buddy('S', { size: 120, label: 'A black panther' })}</div>
+      <h1>The System</h1>
+      <p class="lead">Turn your real habits into quests. Sign in to keep your progress safe and pick it up on any device.</p>
+      ${a.error ? `<p class="auth-error" role="alert">${esc(a.error)}</p>` : ''}
+      ${a.retry ? '<button type="button" class="btn primary" data-act="retry-load" style="min-width:260px">Try again</button>' : ''}
+      ${googleBtn(a.busy)}
+      <button type="button" class="link-btn" data-act="guest">Try it without an account</button>
+      <p class="fine">Without an account, your progress stays on this device only.</p>
+    </section>`;
+}
+export const booting = () => '<div class="boot"><p>The System is waking up…</p></div>';
+
+function accountBlock(acct, sync) {
+  const where = acct.kind === 'google' ? 'Google account' : 'claude.ai account';
+  const syncText = { local: 'Saved on this device.', syncing: `Syncing to your ${where}…`, synced: `Synced to your ${where}. Open it on any device.`, offline: `Couldn't reach your ${where}. Saved on this device and will try again.` }[sync] || '';
+  if (acct.kind === 'google') return `<p class="note">Signed in with Google as <b style="color:var(--bone)">${esc(acct.name || acct.email)}</b>${acct.name && acct.email ? ` (${esc(acct.email)})` : ''}.</p>
+      <p class="note">${syncText}</p>
+      <div class="row"><button type="button" class="btn small" data-act="sign-out">${icon('door')}Sign out</button></div>`;
+  if (acct.kind === 'guest') return `<p class="note">You're playing without an account, so your progress is saved on this device only. Sign in to keep it safe and use it everywhere. Your progress comes with you.</p>${googleBtn()}`;
+  return `<p class="note">${syncText}</p>`;
+}
+
+export function settingsSheet(s, sync, acct = { kind: 'local' }) {
   return `<form data-form="settings">
     <div class="sheet-h"><h2>Settings</h2><button type="button" class="icon-btn" data-act="close" aria-label="Close">${icon('x')}</button></div>
     <div class="row" style="flex-wrap:nowrap">
@@ -581,8 +609,8 @@ export function settingsSheet(s, sync) {
     <button type="submit" class="btn primary">Save settings</button>
     <hr>
     <div class="stack" style="gap:10px">
-      <h3>Your data</h3>
-      <p class="note">${syncText}</p>
+      <h3>${acct.kind === 'google' || acct.kind === 'guest' ? 'Account' : 'Your data'}</h3>
+      ${accountBlock(acct, sync)}
       <div class="row">
         <button type="button" class="btn small" data-act="export">${icon('copy')}Copy backup</button>
         <button type="button" class="btn small" data-act="import">Restore backup</button>

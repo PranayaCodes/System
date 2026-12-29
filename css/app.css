@@ -463,6 +463,19 @@ details.past p b { color: var(--bone); }
 .muted.small { font-size: 13.5px; }
 @keyframes shake { 50% { transform: translateX(1px); } }
 
+.signin h1 { font-size: clamp(60px, 16vw, 88px); }
+.signin .lead { margin-bottom: 6px; }
+.gsi { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-width: 260px; min-height: 50px; padding: 0 24px; border: 1px solid #8E918F; border-radius: 25px; background: #131314; color: #E3E3E3; font: 500 16px/1 Roboto, 'Atkinson Hyperlegible', system-ui, sans-serif; letter-spacing: .01em; cursor: pointer; }
+.gsi svg { width: 20px; height: 20px; flex: none; }
+.gsi:hover { background: #202124; }
+.gsi:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.gsi:disabled { opacity: .7; cursor: progress; }
+.sheet .gsi { align-self: flex-start; }
+.link-btn { min-height: 44px; padding: 8px 12px; border: 0; background: none; color: var(--bone2); font: inherit; font-size: 15.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link-btn:hover { color: var(--bone); }
+.signin .fine { margin-top: -14px; font-size: 13.5px; color: var(--bone2); }
+.auth-error { max-width: 40ch; padding: 10px 14px; font-size: 15px; color: #FFB4AC; background: rgba(242, 115, 104, .1); box-shadow: inset 0 0 0 2px rgba(242, 115, 104, .4); }
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* ---------- wide screens: ranger card stays on the left ---------- */

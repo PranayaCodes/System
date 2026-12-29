@@ -2,6 +2,7 @@
 import * as E from './engine.js';
 import * as Store from './store.js';
 import * as V from './views.js';
+import * as Cloud from './cloud.js';
 import { PACKS, RANKS, DUNGEON_PRESETS, TITLES, ALLIES, BOSSES, RARITY } from './data.js';
 import { toast, celebrate, floatText, burst, motes, esc } from './fx.js';
 import { play, buzz, unlockAudio, setSound } from './sound.js';
@@ -9,6 +10,10 @@ import { hills, cloud, ally, bossArt, hero } from './art.js';
 
 let s = null;
 const ui = { preset: '50', draft: null };
+// Website with Google sign-in: 'boot' while checking, 'signin' for the sign-in screen
+let mode = 'game';
+let account = null;                    // the signed-in Google player
+const authUi = { busy: false, error: '', retry: false };
 let ob = { step: 0, name: '', buddy: '', why: '', wake: '06:30', sleep: '22:30', chrono: 'morning', picks: [], anchors: {} };
 const $ = id => document.getElementById(id);
 const ROUTES = V.TABS.map(t => t.id);
@@ -26,6 +31,11 @@ function buildScene() {
 }
 
 function render() {
+  if (mode !== 'game') {
+    document.body.classList.add('ob');
+    $('main').innerHTML = mode === 'signin' ? V.signIn(authUi) : V.booting();
+    return;
+  }
   document.body.classList.toggle('calm', !s.settings.fx);
   document.documentElement.style.setProperty('--rank', E.rankOf(s).color);
   if (!s.onboarded) {
@@ -207,7 +217,29 @@ const ACTIONS = {
   },
   'party-leave': (el) => commit(E.leaveParty(s, el.dataset.id)),
   'titles-jump': () => $('titles')?.scrollIntoView({ behavior: 'smooth' }),
-  settings: () => openSheet(V.settingsSheet(s, Store.syncStatus())),
+  settings: () => openSheet(V.settingsSheet(s, Store.syncStatus(), accountInfo())),
+  google: async () => {
+    closeSheet();
+    authUi.busy = true; authUi.error = '';
+    if (mode === 'signin') render();
+    try { await Cloud.signIn(); } catch (e) { authUi.error = Cloud.message(e); if (authUi.error && mode === 'game') toast({ title: authUi.error, tone: 'warn', ic: 'x', ms: 6000 }); }
+    authUi.busy = false;
+    if (mode === 'signin') render();
+  },
+  guest: () => {
+    Store.chooseGuest(true);
+    Store.scope(null);
+    Store.useRemote(null);
+    enterGame(Store.loadLocal() || E.newState());
+  },
+  'sign-out': async () => {
+    closeSheet();
+    await Store.settle(s);
+    Store.chooseGuest(false);
+    await Cloud.signOut();
+    toast({ title: 'Signed out', tone: 'sys', ic: 'door', lines: ['Your progress is safe in your Google account.'] });
+  },
+  'retry-load': () => onAccount(account, true),
   export: async () => {
     const text = JSON.stringify(s);
     const area = $('data-area');
@@ -334,7 +366,7 @@ function wire() {
     FORMS[f.dataset.form]?.(f);
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('sheet-root').innerHTML) closeSheet(); });
-  addEventListener('hashchange', () => { if (s.onboarded) { render(); $('main').focus({ preventScroll: true }); window.scrollTo(0, 0); } });
+  addEventListener('hashchange', () => { if (mode === 'game' && s?.onboarded) { render(); $('main').focus({ preventScroll: true }); window.scrollTo(0, 0); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(true); });
 }
 
@@ -373,15 +405,34 @@ function updateGate() {
 
 // ---------- boot ----------
 function start(hot = {}) {
-  s = Store.loadLocal() || (hot.state ? Store.migrate(hot.state) : E.newState());
-  setSound(s.settings.sound);
   window.claude?.hot?.snapshot?.(() => ({ state: s }));
   setSky();
   buildScene();
   wire();
   motes();
   setInterval(setSky, 60000);
+  setInterval(tick, 1000);
   Store.watchStatus(() => {});
+  registerWorker();
+  if (Cloud.enabled()) {
+    // Website with Google sign-in: wait to hear who is signed in
+    mode = 'boot';
+    render();
+    Cloud.watch(user => onAccount(user), e => {
+      authUi.error = Cloud.message(e);
+      if (mode === 'boot') mode = 'signin';
+      if (mode === 'signin') render();
+    });
+    return;
+  }
+  enterGame(Store.loadLocal() || (hot.state ? Store.migrate(hot.state) : E.newState()));
+  Store.connect().then(r => { if (r) syncRemote(); });
+}
+
+function enterGame(state) {
+  s = state;
+  mode = 'game';
+  setSound(s.settings.sound);
   if (s.onboarded) {
     const ev = E.rollover(s);
     lastDay = E.today();
@@ -389,17 +440,64 @@ function start(hot = {}) {
     render();
     setTimeout(() => feedback(ev), 400);
   } else render();
-  setInterval(tick, 1000);
-  syncRemote();
-  registerWorker();
 }
 
-// Optional cloud sync when running as a claude.ai artifact
-async function syncRemote() {
-  const r = await Store.connect();
-  if (!r) return;
+// Runs at start and whenever the Google account changes
+async function onAccount(user, again = false) {
+  const before = account?.uid || null;
+  account = user;
+  if (!user) {
+    Store.useRemote(null);
+    Store.scope(null);
+    if (Store.guestChosen()) { if (before || mode !== 'game') enterGame(Store.loadLocal() || E.newState()); }
+    else { s = null; mode = 'signin'; render(); }
+    return;
+  }
+  if (!again && before === user.uid && mode === 'game') return;
+  Store.chooseGuest(false);
+  Store.scope(user.uid);
+  Store.useRemote(Cloud.remoteFor(user.uid));
+  const local = Store.loadLocal();
+  if (local) {
+    // Play straight away with this device's copy, then catch up with the account
+    enterGame(local);
+    syncRemote();
+    return;
+  }
+  mode = 'boot';
+  render();
   const got = await Store.pull();
-  if (!got) return;
+  if (account?.uid !== user.uid) return;
+  if (!got) {
+    // Unknown (offline?): don't start a fresh game over a save we couldn't read
+    authUi.error = "Couldn't load your save. Check your internet connection and try again.";
+    authUi.retry = true;
+    mode = 'signin';
+    render();
+    return;
+  }
+  authUi.error = ''; authUi.retry = false;
+  if (got.state) { enterGame(got.state); return; }
+  const guest = Store.loadGuest();
+  if (guest?.onboarded) {
+    // Progress made before signing in moves into the account
+    enterGame(guest);
+    Store.pushAll(s);
+    Store.clearGuest();
+    toast({ title: 'Progress saved to your account', tone: 'good', ic: 'check', lines: ['Sign in on any device to pick it up.'], ms: 4500 });
+    return;
+  }
+  ob.name = ob.name || (user.name || '').split(' ')[0];
+  enterGame(E.newState());
+}
+
+const accountInfo = () => (account ? { kind: 'google', name: account.name, email: account.email }
+  : Cloud.enabled() ? { kind: 'guest' } : { kind: Store.remoteLabel() ? 'claude' : 'local' });
+
+// Merge with the online save: the newer one wins
+async function syncRemote() {
+  const got = await Store.pull();
+  if (!got) { setTimeout(() => { if (Store.remoteLabel()) syncRemote(); }, 30000); return; }
   if (got.empty) { if (s.onboarded) Store.pushAll(s); return; }
   const remote = got.state;
   if ((remote.updatedAt || 0) > (s.updatedAt || 0)) {

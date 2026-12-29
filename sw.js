@@ -1,9 +1,10 @@
 // Offline support: cache the app shell, serve it when there is no network.
-const CACHE = 'the-system-v4';
+const CACHE = 'the-system-v5';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/fonts.css', 'css/frames.css',
   'js/app.js', 'js/art.js', 'js/data.js', 'js/engine.js', 'js/fx.js', 'js/sound.js', 'js/store.js', 'js/views.js',
+  'js/cloud.js', 'js/firebase-config.js', 'js/vendor/firebase.js',
   'fonts/jersey10.woff2',
   'fonts/atkinson-hyperlegible-400.woff2', 'fonts/atkinson-hyperlegible-400-italic.woff2', 'fonts/atkinson-hyperlegible-700.woff2',
   'icons/icon-192.png', 'icons/icon-512.png',
@@ -19,7 +20,9 @@ self.addEventListener('activate', e => {
 
 // Network first, so updates show up; cache when offline
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const url = new URL(e.request.url);
+  // Leave other sites and Firebase's sign-in pages (/__/auth/...) alone
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/__/')) return;
   e.respondWith(
     fetch(e.request).then(r => {
       const copy = r.clone();

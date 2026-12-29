@@ -21,6 +21,11 @@ The look is a jungle expedition at night, drawn in pixel art: a hooded ranger wh
 
 The design choices are based on habit and motivation research, collected in [`docs/knowledge-base.md`](docs/knowledge-base.md) and [`docs/psychology-and-design.md`](docs/psychology-and-design.md).
 
+## Accounts and saving
+- **Website:** the first screen is **Continue with Google** (Firebase Authentication), and progress saves to Firestore, private to each player. Setup steps: [docs/firebase-setup.md](docs/firebase-setup.md). Until `js/firebase-config.js` has a config, the app runs without accounts.
+- **Inside claude.ai:** the artifact uses your Claude account and the claude.ai artifact database instead.
+- **Always:** a copy is kept in the browser's localStorage, so the app works offline.
+
 ## Run it
 
 It's plain HTML, CSS and JavaScript with no build step. Serve the folder with any static server:
@@ -43,6 +48,10 @@ Your progress is saved in the browser (localStorage). When the app runs as a cla
 | `js/engine.js` | Game rules: XP, levels, streaks, penalties, exams, dungeons, shop, allies, raids |
 | `js/data.js` | Ranks, stats, quest packs, titles, loot and other content |
 | `js/views.js` | Every screen, as HTML |
+| `js/cloud.js` | Google sign-in and Firestore saves for the website |
+| `js/firebase-config.js` | Your Firebase web config (empty until set up) |
+| `js/vendor/firebase.js` | Firebase SDK, bundled by `tools/build-firebase.sh` |
+| `firestore.rules`, `firebase.json` | Database rules and hosting setup for Firebase |
 | `js/art.js` | Every picture: pixel sprites drawn as SVG, including allies and raid bosses |
 | `js/fx.js` | Toasts, celebrations, particles, fireflies |
 | `js/sound.js` | Small synthesized sounds (Web Audio) |

@@ -1,10 +1,22 @@
 // Saving. Two places:
-// 1. localStorage on this device (always, works offline and on GitHub Pages).
-// 2. claude.ai artifact database, private to the player, when the page runs as an
-//    artifact with the db capability. That syncs phone and laptop.
+// 1. localStorage on this device (always, so the app works offline).
+// 2. An online database, private to the player, which syncs phone and laptop:
+//    the claude.ai database inside an artifact, or Firestore after "Continue
+//    with Google" on the website (see cloud.js).
 import { newState } from './engine.js';
 
-const KEY = 'the-system/v1';
+const BASE = 'the-system/v1';
+const GUEST = 'the-system/guest';
+let KEY = BASE;
+
+// Each Google account gets its own local copy; no account uses the plain key
+export function scope(uid) { KEY = uid ? `${BASE}:${uid}` : BASE; }
+export function loadGuest() {
+  try { const raw = localStorage.getItem(BASE); return raw ? migrate(JSON.parse(raw)) : null; } catch { return null; }
+}
+export function clearGuest() { try { localStorage.removeItem(BASE); } catch { /* ignore */ } }
+export const guestChosen = () => { try { return localStorage.getItem(GUEST) === '1'; } catch { return false; } };
+export function chooseGuest(on) { try { on ? localStorage.setItem(GUEST, '1') : localStorage.removeItem(GUEST); } catch { /* ignore */ } }
 
 export function loadLocal() {
   try {
@@ -29,8 +41,9 @@ export function migrate(s) {
   return out;
 }
 
-// ---------- remote (claude.ai db) ----------
-let remote = null;          // { db, base }
+// ---------- remote database ----------
+let remote = null;          // { db, profile, days, label }
+let ready = false;          // true after a successful read: no writes before that
 const dirtyDays = new Set();
 let profileDirty = false;
 let timer = null;
@@ -54,7 +67,8 @@ export async function connect() {
     if (!db || !user) return null;
     const id = await user.id();
     if (!id) return null;
-    remote = { db, base: 'data/users/' + id };
+    const base = 'data/users/' + id;
+    useRemote({ db, profile: base + '/profile', days: base + '/lists/days', label: 'claude.ai account' });
     return remote;
   } catch { return null; }
 }
@@ -70,15 +84,18 @@ export async function pull() {
   if (!remote) return null;
   setStatus('syncing');
   try {
-    const snap = await withTimeout(remote.db.doc(remote.base + '/profile').get(), 10000);
+    const snap = await withTimeout(remote.db.doc(remote.profile).get(), 10000);
     if (!snap.exists) {
+      if (snap.metadata?.fromCache) { setStatus('offline'); return null; }
+      ready = true;
       setStatus('synced');
-      return snap.metadata?.fromCache ? null : { empty: true };
+      return { empty: true };
     }
     const profile = { ...snap.data() };
-    const q = await withTimeout(remote.db.collection(remote.base + '/lists/days').get(), 10000);
+    const q = await withTimeout(remote.db.collection(remote.days).get(), 10000);
     const days = {};
     for (const d of q.docs) { const v = d.data(); if (v?.key) { const { key, ...rest } = v; days[key] = rest; } }
+    ready = true;
     setStatus('synced');
     return { state: migrate({ ...profile, days }) };
   } catch {
@@ -100,7 +117,8 @@ function flushSoon(s) {
 }
 
 function flush(s) {
-  if (!remote) return;
+  // Until the saved game has been read, writing could overwrite it
+  if (!remote || !ready) return;
   const { profile } = splitState(s);
   const jobs = [];
   if (profileDirty) { profileDirty = false; jobs.push(['profile', profile]); }
@@ -112,8 +130,8 @@ function flush(s) {
   chain = chain.then(async () => {
     try {
       for (const j of jobs) {
-        if (j[0] === 'profile') await remote.db.doc(remote.base + '/profile').set(JSON.parse(JSON.stringify(j[1])));
-        else if (j[2]) await remote.db.doc(remote.base + '/lists/days/' + j[1]).set(JSON.parse(JSON.stringify({ key: j[1], ...j[2] })));
+        if (j[0] === 'profile') await remote.db.doc(remote.profile).set(JSON.parse(JSON.stringify(j[1])));
+        else if (j[2]) await remote.db.doc(remote.days + '/' + j[1]).set(JSON.parse(JSON.stringify({ key: j[1], ...j[2] })));
       }
       setStatus('synced');
     } catch {
@@ -137,4 +155,22 @@ export function save(s, days = []) {
 
 export function wipeLocal() {
   try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+}
+
+// Switch databases (sign-in, sign-out). Pending writes for the old one are dropped.
+export function useRemote(r) {
+  clearTimeout(timer);
+  remote = r;
+  ready = false;
+  dirtyDays.clear();
+  profileDirty = false;
+  setStatus(r ? 'syncing' : 'local');
+}
+export const remoteLabel = () => remote?.label || null;
+
+// Write everything that is waiting, then resolve (used before signing out)
+export async function settle(s) {
+  clearTimeout(timer);
+  flush(s);
+  await chain;
 }
