@@ -133,3 +133,40 @@ purpose. [UX Magazine](https://uxmag.com/articles/gamification-or-manipulation-u
 8. **Kind mechanics:** streak shields, rest days, a soft daily XP cap, no shame.
 9. **Honest claims:** no "dopamine reset" promises. Say what the studies found.
 10. **Private by default:** location stays on the device unless you choose to share.
+
+## 8. What the Explore screen is built on
+
+- **150 minutes.** The WHO recommends 150 to 300 minutes of moderate activity a
+  week for adults, or 75 to 150 minutes of vigorous activity, or a mix of both
+  ([WHO](https://www.who.int/news/item/25-11-2020-every-move-counts-towards-better-health-says-who),
+  [2020 guidelines](https://bjsm.bmj.com/content/54/24/1451)).
+- **Hard minutes count double.** The CDC's rule of thumb is that 1 minute of
+  vigorous activity is about the same as 2 minutes of moderate activity
+  ([CDC](https://www.cdc.gov/physical-activity-basics/adding-adults/what-counts.html)).
+  Easy minutes counting half is *our own rule*, so a gentle walk still moves the bar.
+- **Easy, medium, hard.** The app asks with the talk test: at a moderate effort you
+  can talk but not sing, and at a vigorous effort you can only say a few words
+  before you need a breath
+  ([CDC](https://www.cdc.gov/physical-activity-basics/measuring/)).
+- **Two strength days.** The WHO also recommends muscle-strengthening work for all
+  major muscle groups on 2 or more days a week
+  ([WHO fact sheet](https://www.who.int/news-room/fact-sheets/detail/physical-activity)).
+- **The awe walk side quest.** In a trial with older adults, a weekly 15-minute walk
+  spent looking for things that inspire awe raised joy and other positive emotions
+  over 8 weeks. Going somewhere new was suggested when possible
+  ([PubMed](https://pubmed.ncbi.nlm.nih.gov/32955293/),
+  [UCSF](https://www.ucsf.edu/news/2020/09/418551/awe-walks-boost-emotional-well-being)).
+- **Real distances.** Hadrian's Wall Path is 84 miles, 135 km
+  ([GOV.UK](https://www.gov.uk/government/publications/visit-a-national-trail-in-england/hadrians-wall-path-national-trail)).
+  The Grand Canyon is 277 river miles, 446 km
+  ([National Park Service](https://www.nps.gov/grca/faqs.htm)).
+
+Choices we made on purpose:
+
+- **No rankings.** You only compete with your own bests.
+- **Recovery is protected.** Only 120 minutes a day earn XP. Longer days are logged
+  in full, and the app says that rest counts too.
+- **Kind to gaps.** A quiet week costs nothing. Older activities can be added to the
+  log at any time, without XP.
+- **Safety.** Side quests tell you to go by daylight, tell someone where you are, and
+  skip anything that feels unsafe.

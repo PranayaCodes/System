@@ -3,17 +3,19 @@ import * as E from './engine.js';
 import * as Store from './store.js';
 import * as V from './views.js';
 import * as Cloud from './cloud.js';
-import { PACKS, RANKS, DUNGEON_PRESETS, RARITY, PLACES, PLACE_KINDS, TREKS, UNPLUG, MENU_IDEAS, MENU_DEFAULTS, EXPEDITION_PRESETS } from './data.js';
+import { PACKS, RANKS, DUNGEON_PRESETS, RARITY, PLACES, PLACE_KINDS, TREKS, UNPLUG, MENU_IDEAS, MENU_DEFAULTS, EXPEDITION_PRESETS, RINGS, EXPLORE } from './data.js';
 import { toast, celebrate, floatText, burst, motes, esc } from './fx.js';
 import { play, buzz, unlockAudio, setSound } from './sound.js';
 import { hills, cloud, badge, item } from './art.js';
 import { mountGlobe, zoomBy, flyTo } from './globe.js';
 import { paintWaiting } from './places.js';
+import { mountMap } from './fogmap.js';
 import { nowPlace, placeStates } from './world.js';
+import { between, bearing, camp, setCamp, forgetCamp, locate, readGpx } from './route.js';
 import { plural } from './ui.js';
 
 let s = null;
-const ui = { preset: '50', draft: null, exp: '30', expAct: '', bar: null, spent: 0, urge: null };
+const ui = { preset: '50', draft: null, exp: '30', expAct: '', bar: null, spent: 0, urge: null, spot: null, fresh: null, moves: 5 };
 // Website with Google sign-in: 'boot' while checking, 'signin' for the sign-in screen
 let mode = 'game';
 let account = null;                    // the signed-in Google player
@@ -60,6 +62,8 @@ function render() {
   ui.just = null;
   globe();
   if (r === 'world') setTimeout(paintWaiting, 60);
+  const fog = $('fog');
+  if (fog && s.onboarded) { mountMap(fog, s.spots, { fresh: ui.fresh, calm: still() }); ui.fresh = null; }
 }
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || (s && !s.settings.fx);
@@ -110,6 +114,18 @@ function feedback(events, from) {
   const gains = e => [...(e.xp ? [`+${e.xp} XP`] : []), ...(e.gold ? [`+${e.gold} Gold`] : []), ...(e.stat ? [`${e.stat} +${e.pts}`] : []), ...(e.km ? [`${e.km.toLocaleString()} km along the trek`] : [])];
   for (const e of events) {
     switch (e.type) {
+      case 'move': {
+        const m = E.moveOf(e.kind);
+        play('quest'); buzz();
+        toast({ title: e.best ? `Personal best: ${m.name.toLowerCase()}` : `${m.name} saved`, tone: e.best ? 'gold' : 'good', ic: e.best ? 'crown' : 'sprout', ms: e.best ? 4500 : 3200, lines: e.xp ? [...gains(e), ...(e.social ? ['SOC +1'] : [])] : [e.late ? 'Added to your log. Only today and yesterday earn XP.' : `In your log. ${EXPLORE.dailyMin} minutes a day earn XP: rest counts too.`] });
+        break;
+      }
+      case 'week-goal': play('level'); celebrate({ kind: 'week', kicker: 'Weekly goal reached', title: `${EXPLORE[e.goal]} min`, text: `${e.goal === 'active' ? 'You reached the amount of movement the WHO recommends for a week.' : 'Two hours in nature this week. People who reach that amount more often report good health.'} +${e.bonus + e.gold} Gold${e.xp ? `, +${e.xp} XP` : ''}.`, color: '#4FE0A0', bg: '#10302A', button: 'Continue', art: item(e.goal === 'active' ? 'shoe' : 'tree', 150) }); break;
+      case 'spot': { const x = E.spotOf(s, e.id); play(e.first ? 'loot' : 'quest'); buzz(); toast({ title: e.first ? `${x.name} is on your map` : `Back at ${x.name}`, tone: 'good', ic: 'pin', lines: gains(e), ms: 3500 }); break; }
+      case 'side': play('loot'); buzz(); toast({ title: 'Side quest finished', tone: 'rare', ic: 'compass', lines: gains({ ...e, gold: e.gold + e.bonus }), ms: 3500 }); break;
+      case 'side-swap': toast({ title: 'Side quest swapped', tone: 'sys', ic: 'swap', ms: 1800 }); break;
+      case 'live-start': play('start'); toast({ title: `${E.moveOf(e.kind).name} started`, tone: 'good', ic: 'play', lines: ['Put the phone away and go.'] }); break;
+      case 'removed': toast({ title: 'Removed', tone: 'sys', ic: 'trash', ms: 1800 }); break;
       case 'quest': {
         play(e.kind === 'full' ? 'quest' : 'min'); buzz();
         floatText(from, `+${e.xp} XP`);
@@ -269,6 +285,60 @@ const ACTIONS = {
   'globe-here': (el) => flyTo(el.dataset.id),
   place: (el) => showPlace(el.dataset.id),
   'all-stops': () => { ui.allStops = true; render(); },
+  // explore
+  'log-move': () => openMove({}),
+  mv: (el) => {
+    const d = readMove(document.querySelector('[data-form="move"]')), { group, id } = el.dataset;
+    if (group === 'type') { const m = E.moveOf(id); if (m.id !== d.type) Object.assign(d, { type: m.id, effort: m.effort, nature: d.nature || !!m.nature, quest: '' }); }
+    else d[group] = group === 'quest' && d.quest === id ? '' : id;
+    redrawSheet(V.moveSheet(s, d));
+    document.querySelector(`#sheet-root [data-group="${group}"][data-id="${id}"]`)?.focus();
+  },
+  'live-pick': () => openSheet(V.livePickSheet()),
+  'live-go': (el) => { closeSheet(); commit(E.liveStart(s, el.dataset.id)); window.scrollTo(0, 0); },
+  'live-pause': () => commit(E.livePause(s)),
+  'live-done': () => {
+    if (!s.live) return;
+    if (!s.live.paused) commit(E.livePause(s));
+    openMove({ type: s.live.type, min: Math.max(1, Math.round(E.liveMs(s) / 60000)), timed: true });
+  },
+  'live-drop': (el) => {
+    if (el.dataset.sure) return commit(E.liveDrop(s));
+    el.dataset.sure = '1'; el.textContent = 'Tap again to throw it away';
+  },
+  'moves-more': () => { ui.moves += 10; render(); },
+  'move-open': (el) => openSheet(V.moveCard(s, el.dataset.day, el.dataset.id)),
+  'move-del': (el) => {
+    if (!el.dataset.sure) { el.dataset.sure = '1'; el.lastChild.textContent = 'Tap again to delete'; return; }
+    closeSheet(); commit(E.removeMove(s, el.dataset.day, el.dataset.id), null, [el.dataset.day]);
+  },
+  pin: (el) => { ui.spot = el.dataset.id; render(); document.querySelector(`.fpin[data-id="${el.dataset.id}"]`)?.focus({ preventScroll: true }); },
+  visit: (el) => { ui.spot = el.dataset.id; ui.fresh = null; commit(E.visitSpot(s, el.dataset.id), el); },
+  'spot-new': () => openSpot({}),
+  'spot-edit': (el) => { const x = E.spotOf(s, el.dataset.id); if (x) openSpot({ ...x, ring: E.ringOf(x.km), was: { ring: E.ringOf(x.km), km: x.km } }); },
+  'spot-del': (el) => {
+    if (!el.dataset.sure) { el.dataset.sure = '1'; el.lastChild.textContent = 'Tap again to remove it'; return; }
+    closeSheet(); commit(E.removeSpot(s, el.dataset.id));
+  },
+  sp: (el) => {
+    const d = readSpot(), { group, id } = el.dataset;
+    d[group] = group === 'kind' ? id : +id;
+    d.msg = '';
+    redrawSheet(V.spotSheet(d));
+    document.querySelector(`#sheet-root [data-group="${group}"][data-id="${id}"]`)?.focus();
+  },
+  'sp-hand': () => { Object.assign(readSpot(), { gps: false, km: null }); redrawSheet(V.spotSheet(ui.draft)); },
+  'sp-camp': () => findMe(p => { if (setCamp(p)) toast({ title: 'Camp set', tone: 'good', ic: 'pin', lines: ['Saved on this device only.'] }); }),
+  'sp-here': () => findMe((p, d) => { const c = camp(); d.km = Math.max(.05, between(c, p)); d.dir = bearing(c, p); d.gps = true; }),
+  'camp-forget': () => { forgetCamp(); render(); toast({ title: 'Camp location forgotten', tone: 'sys', ic: 'trash', lines: ['Your places stay on the map.'] }); },
+  side: (el) => { const q = E.sideOf(el.dataset.id); if (q) openSheet(V.sideSheet(q)); },
+  'side-swap': (el) => commit(E.swapSide(s, el.dataset.id)),
+  'side-done': (el) => {
+    const note = $('side-note').value, spot = !!el.dataset.spot;
+    closeSheet();
+    commit(E.doSide(s, el.dataset.id, note));
+    if (spot) openSpot({ note: note.trim().slice(0, 140) });
+  },
   // unplug
   urge: () => openUrge(),
   'urge-need': (el) => urgeStep({ step: 'menu', need: el.dataset.id, skip: 0 }),
@@ -298,7 +368,12 @@ const ACTIONS = {
     el.dataset.sure = '1'; el.textContent = 'Tap again to stop it';
   },
   screen: () => openSheet(V.screenSheet(s)),
-  bar: (el) => { ui.bar = el.dataset.id; render(); },
+  bar: (el) => {
+    ui.bar = el.dataset.id;
+    const box = el.closest('.chart'), open = box.querySelector('details').open;
+    box.outerHTML = V.chartFor(route(), s, ui);
+    if (open) document.querySelector('.chart details').open = true;
+  },
   menu: () => openSheet(V.menuSheet(s)),
   'menu-toggle': (el) => {
     const m = MENU_IDEAS[+el.dataset.id], has = s.menu.some(x => x.name === m.name);
@@ -407,7 +482,67 @@ const ACTIONS = {
 // Hours and minutes from a pair of fields; null when both are empty
 const readDur = (f, id) => { const h = f[id + 'h'].value, m = f[id + 'm'].value; return h === '' && m === '' ? null : Math.min(1440, (+h || 0) * 60 + (+m || 0)); };
 
+// Copy what is typed into the draft before the sheet is drawn again
+function readMove(f) {
+  const d = ui.draft;
+  if (f.mvh) { const h = f.mvh.value, m = f.mvm.value; d.min = h === '' && m === '' ? null : (+h || 0) * 60 + (+m || 0); }
+  if (f.km) d.km = f.km.value;
+  if (f.date) d.date = f.date.value;
+  if (f.spot) d.spot = f.spot.value;
+  d.nature = f.nature.checked; d.with = f.with.checked; d.note = f.note.value;
+  return d;
+}
+function openMove(o) { const d = V.newMove(o); ui.draft = d; openSheet(V.moveSheet(s, d)); }
+function readSpot() { const f = document.querySelector('[data-form="spot"]'), d = ui.draft; d.name = f.name.value; d.note = f.note.value; return d; }
+function openSpot(o) { const d = V.newSpot(o); ui.draft = d; openSheet(V.spotSheet(d)); }
+async function findMe(use) {
+  const d = readSpot();
+  const draw = () => { if (ui.draft === d) redrawSheet(V.spotSheet(d)); };
+  Object.assign(d, { busy: true, msg: '' }); draw();
+  try {
+    const p = await locate();
+    if (p.off > 1500) d.msg = "This device only knows roughly where you are, so pick a direction and distance instead.";
+    else use(p, ui.draft === d ? readSpot() : d);
+  } catch (e) { d.msg = e.message; }
+  d.busy = false; draw();
+}
+async function openGpx(file) {
+  if (!file) return;
+  if (file.size > 30e6) return toast({ title: 'That file is too big to read here', tone: 'warn', ic: 'x' });
+  try {
+    const r = readGpx(await file.text());
+    if (r.min < 1) throw new Error("That recording has no times in it, so its length isn't known. Type it in instead.");
+    const k = r.start ? E.keyOf(new Date(r.start)) : E.today(), t = E.today();
+    const kind = E.moveOf(r.type || 'walk');
+    openMove({ type: kind.id, effort: kind.effort, nature: !!kind.nature, min: r.min, km: r.km, gain: r.gain, shape: r.shape, src: r.src, at: r.start, when: k >= t ? 'today' : k === E.addDays(t, -1) ? 'yesterday' : 'earlier', date: k < t ? k : '' });
+  } catch (e) { toast({ title: e.message || "That file couldn't be read.", tone: 'warn', ic: 'x', ms: 5000 }); }
+}
+
 const FORMS = {
+  move: (f) => {
+    const d = readMove(f), t = E.today();
+    if (!d.min) { toast({ title: 'How many minutes was it?', tone: 'warn', ic: 'x' }); return $('mv-m')?.focus(); }
+    const k = d.when === 'today' ? t : d.when === 'yesterday' ? E.addDays(t, -1) : d.date || E.addDays(t, -2);
+    const ev = E.logMove(s, { ...d, k, km: String(d.km).replace(',', '.') });
+    if (ev[0]?.type === 'error') return feedback(ev);
+    if (d.timed) E.liveDrop(s);
+    const q = d.when === 'today' && d.quest && s.quests.find(x => x.id === d.quest);
+    if (q) { ui.just = q.id; ev.push(...E.complete(s, q.id, 'full')); }
+    closeSheet();
+    commit(ev, null, [k]);
+  },
+  spot: (f) => {
+    const d = readSpot();
+    if (!d.gps && (d.dir == null || d.ring == null)) { d.msg = d.dir == null ? 'Pick a direction from home.' : 'Pick a rough distance.'; redrawSheet(V.spotSheet(d)); return document.querySelector(d.dir == null ? '.rose .choice' : '[data-group="ring"]')?.focus(); }
+    const at = d.gps ? d.km : d.was?.ring === d.ring ? d.was.km : RINGS[d.ring].at;
+    const m = { ...d, km: at }, had = s.spots.length;
+    const ev = d.id ? E.editSpot(s, d.id, m) : E.addSpot(s, m);
+    closeSheet();
+    if (s.spots.length > had) { ui.spot = ui.fresh = s.spots[had].id; }
+    if (route() !== 'explore') location.hash = 'explore';
+    commit(ev);
+    if (s.spots.length > had) $('fog')?.scrollIntoView({ block: 'center', behavior: still() ? 'auto' : 'smooth' });
+  },
   screen: (f) => {
     const min = readDur(f, 'sc'), goal = readDur(f, 'sg'), y = E.addDays(E.today(), -1);
     if (goal) s.screen.goal = goal;
@@ -474,6 +609,7 @@ function wire() {
     const fn = ACTIONS[el.dataset.act];
     if (fn) { e.preventDefault(); fn(el); }
   });
+  document.addEventListener('change', e => { if (e.target.id === 'mv-file') openGpx(e.target.files[0]); });
   document.addEventListener('submit', e => {
     const f = e.target.closest('[data-form]');
     if (!f) return;
@@ -491,11 +627,10 @@ function wire() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(true); });
 }
 
-// The home-screen shortcut goes straight to the pause
+// Home-screen shortcuts: straight to the pause, or straight to the log
 function shortcut() {
-  if (location.hash !== '#urge') return;
-  history.replaceState(null, '', '#unplug');
-  openUrge();
+  if (location.hash === '#urge') { history.replaceState(null, '', '#unplug'); openUrge(); }
+  if (location.hash === '#log') { history.replaceState(null, '', '#explore'); openMove({}); }
 }
 
 let lastDay = null;
@@ -514,6 +649,7 @@ function tick(force) {
     if (el && left > 0) el.textContent = V.clock(left);
     else if (left <= 0 && !s.expedition.rung) { s.expedition.rung = true; play('bell'); commit([]); }
   }
+  if (s.live && !s.live.paused) { const el = $('live-time'); if (el) el.textContent = V.clock(E.liveMs(s)); }
   if (s.dungeon) {
     const ev = E.dungeonTick(s);
     if (ev.length) commit(ev);

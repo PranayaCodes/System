@@ -23,11 +23,24 @@ Everything is drawn in code as dark pixel art.
   - **Offline expeditions**: 15 to 120 minutes away from the phone, with an honest check-in at the end.
   - **Real-life bounties** and a daily chest for three real-life actions.
   - **Screen time**: log yesterday's number and see 14 days against your goal. A web page can't read it for you, so you copy it from your phone's settings.
-  - **Challenges**: 14 or 30 days without one app, without short videos, or another rule you pick. A few slips are allowed.
+  - **Challenges**: 14 or 30 days without one app, under your screen-time goal, or with phone-free mornings or nights. A few slips are allowed.
+- **Explore**
+  - **Activity log**: walks, runs, rides, hikes, gym, sport, swimming, dance, yoga and quiet time in nature. Type it in, run the clock, or add a GPX recording from Strava, Garmin or another watch.
+  - **Weekly goals**: 150 active minutes, 120 minutes in nature and 2 strength days. Hard minutes count double, as in the WHO guideline. Easy minutes count half, which is this app's own rule.
+  - **Your map**: a fogged map with your camp in the middle. Every place you add lifts the fog, with land painted to match: forest, lake, hills, old stone, town.
+  - **Side quests**: three a week (go somewhere, into nature, with people), one swap, and a small journal of what you saw.
+  - Personal bests, an 8-week chart, and your total distance measured against real routes.
 - **Done for today**: when the day is cleared, the app tells you to close it.
 - **Loot rarity**: quest drops come in four tiers, from common coin pouches to a rare legendary hoard.
 
 The design choices are based on habit and motivation research, collected in [`docs/knowledge-base.md`](docs/knowledge-base.md), [`docs/psychology-and-design.md`](docs/psychology-and-design.md) and [`docs/real-life-research.md`](docs/real-life-research.md) (scrolling less and real-life connection).
+
+## Location and privacy
+
+- Nothing asks for your location unless you tap the button for it, and only the website has that button. Inside claude.ai you pick a direction and a rough distance instead.
+- Your camp's coordinates stay in that browser's storage. The save, and your account if you sign in, hold only each place's name, note, direction and distance from camp.
+- GPX files are read on your device. The app keeps the distance, time, climb and the shape of the route, without coordinates.
+- A web page can't track you in the background, so the activity clock measures time only.
 
 ## Accounts and saving
 - **Website:** the first screen is **Continue with Google** (Firebase Authentication), and progress saves to Firestore, private to each player. Setup steps: [docs/firebase-setup.md](docs/firebase-setup.md). Until `js/firebase-config.js` has a config, the app runs without accounts.
@@ -53,10 +66,13 @@ Your progress is saved in the browser (localStorage). When the app runs as a cla
 | `index.html` | Page shell |
 | `css/app.css` | All styles |
 | `css/frames.css` | Pixel panel and button frames, made by `tools/frames.py` |
-| `js/engine.js` | Game rules: XP, levels, streaks, penalties, exams, dungeons, shop, unplug, world journey |
-| `js/data.js` | Ranks, stats, quest packs, places, treks, bounties, titles and other content |
+| `js/engine.js` | Game rules: XP, levels, streaks, penalties, exams, dungeons, shop, unplug, explore, world journey |
+| `js/data.js` | Ranks, stats, quest packs, places, treks, bounties, activities, side quests, titles and other content |
 | `js/views.js` | Main screens, as HTML |
-| `js/world.js`, `js/unplug.js`, `js/ui.js` | World and Unplug screens, shared helpers |
+| `js/world.js`, `js/unplug.js`, `js/explore.js` | World, Unplug and Explore screens |
+| `js/fogmap.js` | Paints your own fog map |
+| `js/route.js` | Distance, direction, location and GPX reading, all on the device |
+| `js/ui.js`, `js/chart.js` | Shared helpers and the column chart |
 | `js/globe.js`, `js/land.js` | The pixel globe and its land map (made by `tools/build-land.mjs`) |
 | `js/places.js`, `js/paint.js` | The 38 places and 7 trek panoramas, and the painter they use |
 | `js/cloud.js` | Google sign-in and Firestore saves for the website |

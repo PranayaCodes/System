@@ -129,6 +129,8 @@ export function person(x, y, c = '#0a0f0d') { put(x, y - 4, c); for (const j of 
 export function boat(x, y, s, c = '#1a1410', sail = '#d8c9a0') { for (let i = -s; i <= s; i++) { put(x + i, y, c); if (Math.abs(i) < s - 1) put(x + i, y + 1, c); } put(x - s, y - 1, c); put(x + s, y - 1, c); for (let j = 1; j < s * 1.7; j++) { put(x, y - j, c); if (j > 2) for (let i = 1; i < s * .9; i++) put(x + i - s * .45, y - j, sail, .92); } }
 export function vignette(a = .5) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.max(0, Math.hypot((x / W - .5) * 1.5, (y / H - .5) * 1.5) - .55); put(x, y, '#04080a', Math.min(.8, d * a * 1.6)); } }
 
+// Copy the picture into canvas pixels
+export function copy(out) { for (let i = 0, j = 0; i < buf.length; i += 3, j += 4) { out[j] = buf[i]; out[j + 1] = buf[i + 1]; out[j + 2] = buf[i + 2]; out[j + 3] = 255; } }
 export function finish(dim) {
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;

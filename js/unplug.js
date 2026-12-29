@@ -3,6 +3,7 @@ import { UNPLUG, MENU_CATS, MENU_IDEAS, URGE_NEEDS, EXPEDITION_PRESETS, EXP_REPO
 import * as E from './engine.js';
 import { icon, item, gadget, coin, STAT_COLOR } from './art.js';
 import { esc, n, clock, dur, plural, shortDate, statName } from './ui.js';
+import { columns } from './chart.js';
 
 const catName = id => MENU_CATS.find(c => c.id === id)?.name || '';
 const sheetHead = t => `<div class="sheet-h"><h2>${t}</h2><button type="button" class="icon-btn" data-act="close" aria-label="Close">${icon('x')}</button></div>`;
@@ -118,7 +119,7 @@ function bounties(s) {
       }).join('')}</ul>
       <div class="chest-row ${c.ready ? 'ready' : ''}">${item(c.opened ? 'chestOpen' : 'chest', 52)}
         <div><b>${c.opened ? `${RARITY[c.opened.rarity].name} chest: +${c.opened.gold} Gold${c.opened.shield ? ' and a shield' : ''}` : c.ready ? 'Your chest is ready' : 'Daily chest'}</b>
-          <span class="muted">${c.opened ? 'A new chest waits tomorrow.' : c.ready ? 'You earned it by living.' : `${c.count} of ${c.need} real-life actions: bounties, expeditions, or a scroll you skipped.`}</span></div>
+          <span class="muted">${c.opened ? 'A new chest waits tomorrow.' : c.ready ? 'You earned it by living.' : `${c.count} of ${c.need} real-life actions: bounties, activities, new places, or a scroll you skipped.`}</span></div>
         ${c.ready ? '<button class="btn primary small" data-act="chest">Open</button>' : c.opened ? '' : `<span class="pips" aria-hidden="true">${Array.from({ length: c.need }, (_, i) => `<i class="${i < c.count ? 'on' : ''}"></i>`).join('')}</span>`}</div>
     </section>`;
 }
@@ -158,30 +159,17 @@ export function challengeSheet(d) {
 
 // ---------- screen time ----------
 // Two weeks of daily screen time as columns, with the goal as a line
-function chart(s, sel) {
+const dayMonth = k => E.parseKey(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+export function screenChart(s, sel) {
   const data = E.screenSeries(s, 14), goal = s.screen.goal;
   const top = Math.ceil(Math.max(goal * 1.25, ...data.map(d => d.min || 0)) / 60) * 60;
-  const step = top > 480 ? 180 : top > 240 ? 120 : 60;
-  const W = 340, H = 150, L = 30, B = 20, T = 8, pw = W - L, ph = H - B - T;
-  const y = v => T + ph - (v / top) * ph;
-  const slot = pw / data.length, bw = Math.min(16, slot - 6);
-  const pick = data.find(d => d.k === sel && d.min != null) || [...data].reverse().find(d => d.min != null);
-  const ticks = []; for (let v = 0; v <= top; v += step) ticks.push(v);
-  return `<div class="chart">
-      <p class="readout" aria-live="polite">${pick ? `<b>${dur(pick.min)}</b> on ${shortDate(pick.k)}${pick.min <= goal ? ', under your goal' : `, ${dur(pick.min - goal)} over your goal`}` : ''}</p>
-      <svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Screen time for the last 14 days. Goal ${dur(goal)}.">
-        ${ticks.map(v => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v / 60}h</text>`).join('')}
-        ${data.map((d, i) => {
-          const x = L + i * slot + (slot - bw) / 2;
-          if (d.min == null) return `<rect x="${x + bw / 2 - 1.5}" y="${y(0) - 4}" width="3" height="3" class="none"/>`;
-          const h = Math.max(2, y(0) - y(d.min)), r = Math.min(4, h);
-          return `<g class="col ${d === pick ? 'on' : ''}" data-act="bar" data-id="${d.k}" tabindex="0" role="button" aria-label="${shortDate(d.k)}: ${dur(d.min)}"><rect x="${L + i * slot}" y="${T}" width="${slot}" height="${ph}" class="hit"/><path d="M${x} ${y(0)}V${y(0) - h + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${y(0)}z"/></g>`;
-        }).join('')}
-        <line x1="${L}" x2="${W}" y1="${y(goal)}" y2="${y(goal)}" class="goal"/><text x="${W}" y="${y(goal) - 5}" text-anchor="end" class="goal-t">Goal ${dur(goal)}</text>
-        ${[0, 7, 13].map(i => `<text x="${L + i * slot + slot / 2}" y="${H - 4}" text-anchor="${i === 13 ? 'end' : i ? 'middle' : 'start'}" ${i === 13 ? `dx="${slot / 2}"` : i ? '' : `dx="${-slot / 2}"`}>${E.parseKey(data[i].k).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</text>`).join('')}
-      </svg>
-      <details class="past"><summary>Show as a table</summary><table><tr><th>Day</th><th>Screen time</th></tr>${data.map(d => `<tr><td>${shortDate(d.k)}</td><td>${d.min == null ? 'Not logged' : dur(d.min)}</td></tr>`).join('')}<tr><td>Goal</td><td>${dur(goal)}</td></tr></table></details>
-    </div>`;
+  const step = top > 480 ? 180 : top > 240 ? 120 : 60, ticks = [];
+  for (let v = 0; v <= top; v += step) ticks.push(v);
+  return columns({
+    rows: data.map(d => ({ k: d.k, v: d.min, name: shortDate(d.k), read: d.min == null ? '' : `<b>${dur(d.min)}</b> on ${shortDate(d.k)}${d.min <= goal ? ', under your goal' : `, ${dur(d.min - goal)} over your goal`}` })),
+    top, ticks, tick: v => `${v / 60}h`, goal, goalText: `Goal ${dur(goal)}`, label: `Screen time for the last 14 days. Goal ${dur(goal)}.`, sel,
+    marks: [0, 7, 13].map(i => [i, dayMonth(data[i].k)]), head: ['Day', 'Screen time'], cell: r => dur(r.v),
+  });
 }
 function screenCard(s, ui) {
   const y = E.addDays(E.today(), -1);
@@ -192,7 +180,7 @@ function screenCard(s, ui) {
       ${any ? `<div class="figures">
         <div class="fig"><b class="num">${st.avg == null ? 'None' : dur(st.avg)}</b><span>average a day, last 7 days</span></div>
         <div class="fig"><b class="num">${dur(st.won)}</b><span>won back since you started${s.screen.base ? ` at ${dur(s.screen.base)} a day` : ''}</span></div>
-      </div>${chart(s, ui.bar)}` : `<p>Once a day, copy the number from your phone and see which way it goes.${s.screen.base ? ` You started at about ${dur(s.screen.base)} a day.` : ''}</p>`}
+      </div>${screenChart(s, ui.bar)}` : `<p>Once a day, copy the number from your phone and see which way it goes.${s.screen.base ? ` You started at about ${dur(s.screen.base)} a day.` : ''}</p>`}
       <button class="btn ${logged == null ? 'primary' : ''} wide" data-act="screen">${icon('edit')}${logged == null ? `Log yesterday (+${UNPLUG.checkinXp} XP)` : `Change yesterday (${dur(logged)})`}</button>
     </section>`;
 }

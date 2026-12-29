@@ -1,7 +1,7 @@
 {
   "name": "The System",
   "short_name": "System",
-  "description": "Turn your real habits into quests, spend less time scrolling, and travel the world as you level up.",
+  "description": "Turn your real habits into quests, spend less time scrolling, move more, explore where you live, and travel the world as you level up.",
   "start_url": "./#today",
   "scope": "./",
   "display": "standalone",
@@ -15,6 +15,7 @@
   ],
   "shortcuts": [
     { "name": "I want to scroll", "url": "./#urge", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Log an activity", "url": "./#log", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Unplug", "url": "./#unplug", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

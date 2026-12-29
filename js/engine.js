@@ -4,6 +4,7 @@ import {
   STATS, TIERS, RANKS, RULES, STREAK_STEPS, MILESTONES, PACKS, SHOP_DEFAULTS, TITLES, LOOT,
   UNPLUG, MENU_CATS, MENU_IDEAS, MENU_DEFAULTS, BOUNTIES, BOUNTY_GROUPS, EXP_REPORTS, CHALLENGE_LENGTHS, CHALLENGE_REWARD,
   CHALLENGE_TIPS, CHALLENGE_TIP_LATE, CHEST, PLACES, PLACE_REWARD, TREKS, TREK,
+  EXPLORE, EFFORTS, MOVES, SPOT_KINDS, RINGS, SIDES, SIDE_GROUPS,
 } from './data.js';
 
 // ---------- dates (always local time, never UTC) ----------
@@ -54,6 +55,13 @@ export function newState() {
     world: { at: null, since: null, snap: {}, done: {} },
     trek: null,
     trophies: [],
+    // explore: your own map, side quests, a running stopwatch
+    spots: [],
+    side: null,
+    journal: [],
+    sideCount: 0,
+    live: null,
+    goals: { week: null, active: false, nature: false, wonActive: 0, wonNature: 0 },
   };
 }
 
@@ -320,6 +328,7 @@ function judgeExam(s, cleared, ev) {
 // ---------- dungeon (focus timer) ----------
 export function dungeonStart(s, preset, link) {
   if (s.expedition) return [{ type: 'error', text: 'You are on an offline expedition. Finish it first.' }];
+  if (s.live) return [{ type: 'error', text: 'Your activity clock is running. Finish it first.' }];
   const now = Date.now();
   s.dungeon = { phase: 'focus', focus: preset.focus, rest: preset.rest, start: now, ends: now + preset.focus * 60000, link: link || null };
   return [{ type: 'dungeon-start' }];
@@ -431,6 +440,13 @@ export function checkTitles(s) {
   if (s.bountyCount >= 25) unlock(s, 'bounty-hunter', ev);
   if (s.challengesDone.some(c => c.ok)) unlock(s, 'unplugged', ev);
   if (s.challengesDone.some(c => c.ok && c.len >= 30)) unlock(s, 'declutterer', ev);
+  if (s.goals.wonActive) unlock(s, 'moving', ev);
+  if (s.goals.wonNature) unlock(s, 'green-hours', ev);
+  if (s.spots.length >= 10) unlock(s, 'pathfinder', ev);
+  if (s.spots.length >= 50) unlock(s, 'cartographer', ev);
+  if (s.spots.some(x => x.km > 100)) unlock(s, 'far-horizon', ev);
+  if (s.sideCount >= 10) unlock(s, 'side-quester', ev);
+  if (moveTotals(s).km >= 42.2) unlock(s, 'marathoner', ev);
   const place = checkWorld(s);
   if (Object.keys(s.world.done).length >= 5) unlock(s, 'globetrotter', ev);
   if (s.world.done.everest) unlock(s, 'summit', ev);
@@ -469,6 +485,7 @@ export function ensureTrek(s) {
   if (!s.onboarded) return [];
   const t = today();
   const w = weekStart(t);
+  ensureSide(s, w);
   if (s.trek && s.trek.week === w && trekOf(s)) return [];
   const ev = [];
   const old = s.trek;
@@ -520,7 +537,7 @@ export function counters(s) {
   for (const d of Object.values(s.days)) quests += Object.keys(d.done).length;
   const c = {
     quests, cleared: s.streak.total + (isCleared(s, today()) ? 1 : 0), dungeon: s.dungeonMinutes, offline: s.offlineMinutes,
-    urges: s.urges.surfed, bounties: s.bountyCount, reviews: s.reviews,
+    urges: s.urges.surfed, bounties: s.bountyCount, reviews: s.reviews, spots: s.spots.length, sides: s.sideCount, ...moveTotals(s),
   };
   for (const st of STATS) c['stat:' + st.id] = s.stats[st.id];
   return c;
@@ -595,6 +612,7 @@ export const urgesToday = (s, k = today()) => (s.days[k]?.urges || []).filter(u 
 // ---------- offline expeditions ----------
 export function expStart(s, min, act, now = Date.now()) {
   if (s.dungeon) return [{ type: 'error', text: 'Finish your dungeon first.' }];
+  if (s.live) return [{ type: 'error', text: 'Your activity clock is running. Finish it first.' }];
   if (s.expedition) return [];
   s.expedition = { start: now, ends: now + min * 60000, min, act: act?.name || '', cat: act?.cat || '' };
   return [{ type: 'exp-start', min }];
@@ -662,10 +680,11 @@ export function undoBounty(s, id) {
 }
 
 // ---------- daily chest ----------
-// Opened by real-life actions: bounties, expeditions, and one urge a day
+// Opened by real-life actions: bounties, expeditions, activities, places, side quests, and one urge a day
 export function realCount(s, k = today()) {
   const d = s.days[k] || {};
-  return Object.keys(d.bounties || {}).length + (d.exps || []).length + (urgesToday(s, k) ? 1 : 0);
+  return Object.keys(d.bounties || {}).length + (d.exps || []).length + (urgesToday(s, k) ? 1 : 0)
+    + (d.moves || []).length + (d.spots || []).length + (d.sides || []).length;
 }
 export function chestInfo(s, k = today()) {
   const count = realCount(s, k);
@@ -773,3 +792,212 @@ export function checkChallenge(s) {
   return [event, ...walkTrek(s, got.xp, event), ...levelEvents(s, beforeXp), ...checkTitles(s)];
 }
 export function quitChallenge(s) { s.challenge = null; return []; }
+
+// ---------- explore: activities ----------
+export const moveOf = id => MOVES.find(m => m.id === id) || MOVES[0];
+export const effortOf = id => EFFORTS.find(e => e.id === id) || EFFORTS[1];
+// Minutes toward the weekly goal: hard ones count double, quiet sitting does not count
+export const activeOf = a => (moveOf(a.type).still ? 0 : a.min * effortOf(a.effort).count);
+const num = (v, max) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? Math.min(max, x) : 0; };
+
+export function moveList(s) {
+  const out = [];
+  for (const [k, d] of Object.entries(s.days)) for (const a of d.moves || []) out.push({ ...a, k });
+  return out.sort((a, b) => (a.k === b.k ? b.at - a.at : a.k < b.k ? 1 : -1));
+}
+export function moveTotals(s) {
+  let active = 0, nature = 0, km = 0;
+  for (const d of Object.values(s.days)) for (const a of d.moves || []) { active += activeOf(a); if (a.nature) nature += a.min; km += a.km || 0; }
+  return { active: Math.round(active), nature, km: Math.round(km * 10) / 10 };
+}
+export function weekOf(s, w = weekStart(today())) {
+  const r = { active: 0, nature: 0, strength: 0, km: 0, count: 0 };
+  for (let i = 0; i < 7; i++) {
+    const list = s.days[addDays(w, i)]?.moves || [];
+    for (const a of list) { r.active += activeOf(a); if (a.nature) r.nature += a.min; r.km += a.km || 0; r.count++; }
+    if (list.some(a => moveOf(a.type).strength)) r.strength++;
+  }
+  r.active = Math.round(r.active);
+  return r;
+}
+export const weekSeries = (s, n = 8) => { const w = weekStart(today()); return Array.from({ length: n }, (_, i) => { const k = addDays(w, (i - n + 1) * 7); return { k, ...weekOf(s, k) }; }); };
+
+// Longest distance and time for each kind of activity
+export function bests(s) {
+  const out = {};
+  for (const a of moveList(s)) {
+    const b = out[a.type] = out[a.type] || { km: 0, min: 0, n: 0 };
+    b.km = Math.max(b.km, a.km || 0); b.min = Math.max(b.min, a.min); b.n++;
+  }
+  return out;
+}
+
+export function logMove(s, m) {
+  const t = today(), k = m.k && m.k <= t ? m.k : t;
+  const kind = moveOf(m.type), effort = effortOf(m.effort);
+  const min = Math.round(num(m.min, 1440)), km = kind.dist ? Math.round(num(m.km, 1000) * 100) / 100 : 0;
+  if (!min) return [{ type: 'error', text: 'How many minutes was it?' }];
+  if (m.src && moveList(s).some(a => a.src === m.src)) return [{ type: 'error', text: 'This recording is already in your log.' }];
+  const old = bests(s)[kind.id];
+  const best = !!old && (kind.dist ? km > old.km && old.km > 0 : min > old.min);
+  const pays = k >= addDays(t, -EXPLORE.lateDays);
+  const d = day(s, k);
+  d.moves = d.moves || [];
+  const used = d.moves.reduce((a, x) => a + (x.counted || 0), 0);
+  const counted = pays ? Math.max(0, Math.min(min, EXPLORE.dailyMin - used)) : 0;
+  const xp = pays ? Math.round(counted * effort.xp) + (m.with ? EXPLORE.withXp : 0) + (best ? EXPLORE.bestXp : 0) : 0;
+  const a = { id: uid(), type: kind.id, min, km, effort: effort.id, nature: !!m.nature, with: !!m.with, note: (m.note || '').slice(0, 140), at: m.at || Date.now(), counted };
+  if (m.spot) a.spot = m.spot;
+  if (m.src) Object.assign(a, { src: m.src, shape: m.shape || '', gain: m.gain || 0 });
+  d.moves.push(a);
+  if (a.with && pays) s.stats.SOC += 1;
+  const event = { type: 'move', kind: kind.id, min, movedKm: km, best, late: !pays, social: a.with && pays };
+  const ev = realReward(s, xp, kind.stat, counted ? Math.max(1, Math.round(counted / 15)) : 0, event);
+  Object.assign(a, { paid: pays ? t : '', xp: event.xp, gold: event.gold, pts: event.pts });
+  if (m.spot) ev.push(...visitSpot(s, m.spot, true));
+  return [...ev, ...checkGoals(s)];
+}
+
+// Take one out again. XP goes back too, unless it already opened today's chest.
+export function removeMove(s, k, id) {
+  const d = s.days[k], i = (d?.moves || []).findIndex(a => a.id === id);
+  if (i < 0) return [];
+  const a = d.moves[i];
+  if (k === today() && d.chest && a.paid) return [{ type: 'error', text: "Today's chest is already open, so this one stays until tomorrow." }];
+  d.moves.splice(i, 1);
+  takeBack(s, a, moveOf(a.type).stat);
+  if (a.with && a.paid) s.stats.SOC = Math.max(0, s.stats.SOC - 1);
+  return [{ type: 'removed' }];
+}
+function takeBack(s, r, stat) {
+  if (!r.paid) return;
+  s.xp = Math.max(0, s.xp - (r.xp || 0));
+  s.gold = Math.max(0, s.gold - (r.gold || 0));
+  if (stat) s.stats[stat] = Math.max(0, s.stats[stat] - (r.pts || 0));
+  const p = s.days[r.paid];
+  if (p) p.xp = Math.max(0, p.xp - (r.xp || 0));
+  if (s.trek && weekStart(r.paid) === s.trek.week) unwalkTrek(s, r.xp || 0);
+}
+
+// The two weekly goals pay once a week
+function checkGoals(s) {
+  const w = weekStart(today()), g = s.goals;
+  if (g.week !== w) Object.assign(g, { week: w, active: false, nature: false });
+  const r = weekOf(s, w), ev = [];
+  for (const id of ['active', 'nature']) {
+    if (g[id] || r[id] < EXPLORE[id]) continue;
+    g[id] = true;
+    g[id === 'active' ? 'wonActive' : 'wonNature']++;
+    s.gold += EXPLORE.weekGold;
+    const e = { type: 'week-goal', goal: id, bonus: EXPLORE.weekGold };
+    ev.push(...realReward(s, EXPLORE.weekXp, id === 'active' ? 'STR' : 'VIT', 1, e));
+  }
+  return ev;
+}
+
+// ---------- explore: activity clock ----------
+// Runs on timestamps, so it stays right with the screen off
+export function liveStart(s, type, now = Date.now()) {
+  if (s.dungeon) return [{ type: 'error', text: 'Finish your dungeon first.' }];
+  if (s.expedition) return [{ type: 'error', text: 'You are on an offline expedition. Finish it first.' }];
+  if (s.live) return [];
+  s.live = { type: moveOf(type).id, start: now, off: 0, paused: null };
+  return [{ type: 'live-start', kind: s.live.type }];
+}
+export const liveMs = (s, now = Date.now()) => (s.live ? Math.max(0, (s.live.paused || now) - s.live.start - s.live.off) : 0);
+export function livePause(s, now = Date.now()) {
+  const g = s.live;
+  if (!g) return [];
+  if (g.paused) { g.off += now - g.paused; g.paused = null; } else g.paused = now;
+  return [];
+}
+export function liveDrop(s) { s.live = null; return []; }
+
+// ---------- explore: your own map ----------
+export const spotKind = id => SPOT_KINDS.find(k => k.id === id) || SPOT_KINDS[0];
+export const spotOf = (s, id) => s.spots.find(x => x.id === id) || null;
+export const ringOf = km => RINGS.findIndex(r => km <= r.max);
+
+export function addSpot(s, m) {
+  const name = (m.name || '').trim().slice(0, 48);
+  if (!name) return [{ type: 'error', text: 'Give the place a name.' }];
+  const same = s.spots.find(x => x.name.toLowerCase() === name.toLowerCase());
+  if (same) return visitSpot(s, same.id);
+  if (s.spots.length >= EXPLORE.maxSpots) return [{ type: 'error', text: `Your map holds ${EXPLORE.maxSpots} places. Remove one to add another.` }];
+  const t = today(), d = day(s, t), ring = ringOf(m.km), kind = spotKind(m.kind);
+  d.spots = d.spots || [];
+  const full = d.spots.filter(x => x.first).length < EXPLORE.spotDaily;
+  const spot = { id: uid(), name, kind: kind.id, km: Math.round(m.km * 100) / 100, dir: Math.round(m.dir), gps: !!m.gps, note: (m.note || '').trim().slice(0, 140), first: t, last: t, n: 1 };
+  s.spots.push(spot);
+  const rec = { id: spot.id, first: true };
+  d.spots.push(rec);
+  const event = { type: 'spot', id: spot.id, first: true };
+  const ev = realReward(s, full ? EXPLORE.spotXp + ring * EXPLORE.ringXp : EXPLORE.visitXp, kind.stat, 1, event);
+  Object.assign(rec, { paid: t, xp: event.xp, gold: event.gold, pts: event.pts });
+  return ev;
+}
+// Going back counts once a day. `quiet` is a visit that came with an activity.
+export function visitSpot(s, id, quiet = false) {
+  const x = spotOf(s, id);
+  if (!x) return [];
+  const t = today(), d = day(s, t);
+  d.spots = d.spots || [];
+  if (d.spots.some(r => r.id === id)) return quiet ? [] : [{ type: 'error', text: `${x.name} is already in for today.` }];
+  x.n++;
+  x.last = t;
+  const rec = { id, first: false };
+  d.spots.push(rec);
+  const event = { type: 'spot', id, first: false, n: x.n };
+  const ev = realReward(s, EXPLORE.visitXp, spotKind(x.kind).stat, 0, event);
+  Object.assign(rec, { paid: t, xp: event.xp, gold: event.gold, pts: 0 });
+  return quiet ? ev.filter(e => e !== event) : ev;
+}
+export function editSpot(s, id, m) {
+  const x = spotOf(s, id);
+  if (!x) return [];
+  Object.assign(x, { name: (m.name || '').trim().slice(0, 48) || x.name, kind: spotKind(m.kind).id, km: Math.round(m.km * 100) / 100, dir: Math.round(m.dir), gps: !!m.gps, note: (m.note || '').trim().slice(0, 140) });
+  return [];
+}
+export function removeSpot(s, id) {
+  const x = spotOf(s, id);
+  if (!x) return [];
+  const t = today(), d = s.days[t], rec = d?.spots?.find(r => r.id === id);
+  if (rec && d.chest) return [{ type: 'error', text: "Today's chest is already open, so this one stays until tomorrow." }];
+  s.spots = s.spots.filter(y => y !== x);
+  if (rec) { d.spots = d.spots.filter(r => r !== rec); takeBack(s, rec, spotKind(x.kind).stat); }
+  return [{ type: 'removed' }];
+}
+
+// ---------- explore: side quests ----------
+function ensureSide(s, w) {
+  if (s.side?.week === w) return;
+  const n = Math.round((parseKey(w) - parseKey('2024-01-01')) / (7 * 864e5));
+  s.side = { week: w, ids: SIDE_GROUPS.map(g => sideAt(g.id, n)), swapped: false, done: {} };
+}
+function sideAt(group, n) {
+  const list = SIDES.filter(x => x.group === group).sort((a, b) => hash(a.id) - hash(b.id));
+  return list[((n % list.length) + list.length) % list.length].id;
+}
+export const sideOf = id => SIDES.find(x => x.id === id) || null;
+export const sidesFor = s => (s.side?.ids || []).map(sideOf).filter(Boolean);
+// One swap a week, for a quest that does not fit your life
+export function swapSide(s, id) {
+  const i = s.side?.ids.indexOf(id) ?? -1;
+  if (i < 0 || s.side.swapped || s.side.done[id]) return [];
+  const list = SIDES.filter(x => x.group === sideOf(id).group).sort((a, b) => hash(a.id) - hash(b.id));
+  s.side.ids[i] = list[(list.findIndex(x => x.id === id) + Math.floor(list.length / 2)) % list.length].id;
+  s.side.swapped = true;
+  return [{ type: 'side-swap' }];
+}
+export function doSide(s, id, note) {
+  const q = sideOf(id), t = today();
+  if (!q || !s.side?.ids.includes(id) || s.side.done[id]) return [];
+  s.side.done[id] = t;
+  s.sideCount++;
+  s.journal.unshift({ k: t, name: q.name, note: (note || '').trim().slice(0, 200) });
+  s.journal = s.journal.slice(0, 60);
+  const d = day(s, t);
+  d.sides = [...(d.sides || []), id];
+  s.gold += EXPLORE.sideGold;
+  return realReward(s, EXPLORE.sideXp, q.stat, 2, { type: 'side', name: q.name, spot: !!q.spot, bonus: EXPLORE.sideGold });
+}

@@ -5,20 +5,24 @@ import { icon, gadget, tabIcon, item, badge, coin, flower, plot, radar, awning, 
 import { view } from './places.js';
 import { esc, statName, fmtDate, shortDate, n, titleName, clock, dur, plural } from './ui.js';
 import { nowPlace, journeyStrip } from './world.js';
-import { realStrip, durFields, ideaChoices, WHERE } from './unplug.js';
+import { realStrip, durFields, ideaChoices, WHERE, screenChart } from './unplug.js';
+import { moveStrip, weekChart } from './explore.js';
 
 export { world, placeSheet, postcard, trekArt } from './world.js';
 export { unplug, urgeFlow, reportSheet, challengeSheet, screenSheet, menuSheet, suggestions } from './unplug.js';
+export { explore, livePickSheet, sideSheet, moveCard, moveSheet, newMove, spotSheet, newSpot, whereText, moveArt } from './explore.js';
 export { clock };
+export const chartFor = (route, s, ui) => (route === 'explore' ? weekChart(s, ui.bar) : screenChart(s, ui.bar));
 
 export const TABS = [
   { id: 'today', name: 'Quests' },
   { id: 'unplug', name: 'Unplug' },
   { id: 'dungeon', name: 'Dungeon' },
+  { id: 'explore', name: 'Explore' },
   { id: 'world', name: 'World' },
   { id: 'status', name: 'Status' },
-  { id: 'shop', name: 'Shop' },
-  { id: 'review', name: 'Review', wide: true }, // phones reach it from Quests
+  { id: 'shop', name: 'Shop', wide: true },     // phones reach it from the Gold counter,
+  { id: 'review', name: 'Review', wide: true }, // and both from Quests
 ];
 
 function xpBar(s) {
@@ -36,7 +40,7 @@ function streakChip(s) {
   const w = s.streak.wounded && !E.isCleared(s, E.today());
   return `<span class="chip fire ${w ? 'wounded' : ''}" title="${w ? 'Streak hurt: clear today to heal it' : 'Day streak'}">${icon('flame')}<span>${st}</span><span class="sr">day streak${w ? ', hurt' : ''}</span></span>`;
 }
-const goldChip = s => `<span class="chip gold" title="Gold">${coin(20)}<span>${n(s.gold)}</span><span class="sr">Gold</span></span>`;
+const goldChip = s => `<a class="chip gold" href="#shop" title="Gold: open the shop">${coin(20)}<span>${n(s.gold)}</span><span class="sr">Gold. Open the shop</span></a>`;
 
 // One line from the System about today
 export function line(s) {
@@ -78,7 +82,7 @@ export function tabs(route, s) {
   return `<div class="tabs">${TABS.filter(t => !t.wide).map(t => tabLink(t, route, s)).join('')}</div>`;
 }
 function tabLink(t, route, s) {
-  const dot = (t.id === 'today' && s.penalty) || (t.id === 'status' && E.examReady(s)) || (t.id === 'unplug' && (E.chestInfo(s).ready || (s.expedition && s.expedition.ends <= Date.now())));
+  const dot = (t.id === 'today' && s.penalty) || (t.id === 'status' && E.examReady(s)) || (t.id === 'explore' && s.live) || (t.id === 'unplug' && (E.chestInfo(s).ready || (s.expedition && s.expedition.ends <= Date.now())));
   return `<a class="tab" href="#${t.id}" ${route === t.id ? 'aria-current="page"' : ''}>${tabIcon(t.id, s.rank)}<span>${t.name}</span>${dot ? '<i class="badge-dot" aria-label="needs attention"></i>' : ''}</a>`;
 }
 
@@ -92,7 +96,7 @@ function heroCard(s, big) {
       ${big ? `<button class="title-btn" data-act="titles-jump">${esc(titleName(s))}</button>` : ''}
       <div class="rankline">${badge(s.rank, 50)}<div class="rank-text"><b>${rank.id}-Rank ${rank.name}</b><span class="muted">${big ? (nx ? `Next rank at level ${nx.level}` : 'Highest rank') : `${esc(titleName(s))}`}</span></div></div>
       ${xpBar(s)}
-      ${big ? `<p class="note">${n(s.xp)} XP earned in total</p>${s.player.why ? `<p class="note">Working toward: <b style="color:var(--ink)">${esc(s.player.why)}</b></p>` : ''}<div class="row"><button class="btn small" data-act="settings">${icon('gear')}Settings</button></div>`
+      ${big ? `<p class="note">${n(s.xp)} XP earned in total</p>${s.player.why ? `<p class="note">Working toward: <b style="color:var(--ink)">${esc(s.player.why)}</b></p>` : ''}<div class="row"><button class="btn small" data-act="settings">${icon('gear')}Settings</button><a class="btn small" href="#shop">${icon('coin')}Shop</a></div>`
       : `<div class="row" style="justify-content:center;gap:18px">${goldChip(s)}${streakChip(s)}<span class="chip shield" title="Streak shields">${icon('shield')}<span>${s.streak.shields}</span><span class="sr">streak shields</span></span></div>`}
     </section>`;
 }
@@ -189,9 +193,11 @@ export function today(s, ui = {}) {
       : `<section class="win empty">${item('INT', 72)}<h2>No quests for today</h2><p class="muted">Add a habit you want to build. Start small: a 2-minute version always counts.</p><button class="btn primary" data-act="new-quest">${icon('plus')}Add a quest</button></section>`}
     <h2 class="slot-h">${icon('sprout')}Off the screen</h2>
     ${realStrip(s)}
+    ${moveStrip(s)}
     <button class="btn wide" data-act="urge">${icon('hand')}I want to scroll</button>
     <div class="actions">
       <a class="btn" href="#review">${icon('review')}${d.review ? 'Edit review' : 'Evening review'}</a>
+      <a class="btn" href="#shop">${icon('coin')}Shop</a>
       <button class="btn" data-act="new-quest">${icon('plus')}Add quest</button>
       ${d.rest ? '' : `<button class="btn" data-act="rest-on" ${E.restLeft(s) ? '' : 'disabled'}>${icon('rest')}Rest day (${E.restLeft(s)} left)</button>`}
     </div>`;
@@ -332,8 +338,9 @@ export function shop(s) {
 
 // ---------- Review ----------
 function realLine(s, k) {
-  const off = E.offlineToday(s, k), u = E.urgesToday(s, k), b = Object.keys(s.days[k]?.bounties || {}).length;
-  const bits = [off && `${dur(off)} offline`, u && `${plural(u, 'scroll')} skipped`, b && `${plural(b, 'real-life bounty', 'real-life bounties')} done`].filter(Boolean);
+  const off = E.offlineToday(s, k), u = E.urgesToday(s, k), x = s.days[k] || {}, b = Object.keys(x.bounties || {}).length;
+  const moved = (x.moves || []).reduce((a, m) => a + m.min, 0), found = (x.spots || []).filter(r => r.first).length;
+  const bits = [moved && `${dur(moved)} of activity`, found && `${plural(found, 'new place')} found`, x.sides?.length && `${plural(x.sides.length, 'side quest')} finished`, off && `${dur(off)} offline`, u && `${plural(u, 'scroll')} skipped`, b && `${plural(b, 'real-life bounty', 'real-life bounties')} done`].filter(Boolean);
   return bits.length ? `<p class="note" style="margin-top:12px">${icon('sprout')} In real life: ${bits.join(', ')}.</p>` : '';
 }
 export function review(s) {
@@ -353,7 +360,7 @@ export function review(s) {
       <div class="fig"><b class="num">${mins}</b><span>focus minutes</span></div>
     </div>
     ${realLine(s, k)}
-    <p class="note" style="margin-top:12px;color:var(--ink)">${done === list.length && list.length ? 'Every quest cleared today. That is how strength is built.' : done ? `You showed up today: ${done} quest${done > 1 ? 's' : ''} done. Tomorrow is a fresh start.` : 'A slow day still teaches you something. Write down what got in the way.'}</p>
+    <p class="note" style="margin-top:12px;color:var(--ink)">${done === list.length && list.length ? 'Every quest cleared today. That is how strength is built.' : done ? `You showed up today: ${done} quest${done > 1 ? 's' : ''} done. Tomorrow is a fresh start.` : E.realCount(s) ? 'The quest list stayed quiet, but you did real things today, and they count.' : 'A slow day still teaches you something. Write down what got in the way.'}</p>
   </section>
   <form class="win" data-form="review">
     <div class="win-h">${icon('review')}<h2>Three questions</h2>${d.review ? '<span class="tag green">Saved</span>' : '<span class="tag gold">+10 XP</span>'}</div>

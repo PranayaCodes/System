@@ -348,7 +348,7 @@ export const PLACES = [
     trial: [T('quests', 10), T('offline', 20), T('urges', 2)] },
   { id: 'acropolis', name: 'Acropolis of Athens', where: 'Greece', lat: 37.97, lon: 23.73, level: 5, kind: 'wonder',
     fact: 'The Parthenon was built for Athena, goddess of wisdom, between 447 and 432 BC.',
-    trial: [T('dungeon', 75), T('reviews', 2), T('offline', 30)] },
+    trial: [T('dungeon', 75), T('reviews', 2), T('spots', 1)] },
   { id: 'camelot', name: 'Camelot', where: 'Britain, place unknown', lat: 51.6, lon: -3.0, level: 6, kind: 'story',
     fact: 'The court of King Arthur. A French poet first named it in the 1100s, and nobody knows if it ever stood.',
     trial: [T('stat:SOC', 2), T('cleared', 2), T('bounties', 2)] },
@@ -363,25 +363,25 @@ export const PLACES = [
     trial: [T('quests', 25), T('dungeon', 120), T('cleared', 4)] },
   { id: 'pharos', name: 'Lighthouse of Alexandria', where: 'Egypt, about 280 BC', lat: 31.21, lon: 29.89, level: 12, kind: 'lost',
     fact: 'More than 100 m tall, its fire guided ships for over a thousand years, until earthquakes brought it down.',
-    trial: [T('reviews', 4), T('offline', 90), T('urges', 5)] },
+    trial: [T('reviews', 4), T('spots', 2), T('urges', 5)] },
   { id: 'iram', name: 'Iram of the Pillars', where: 'Lost in the Arabian desert', lat: 18.25, lon: 53.6, level: 13, kind: 'story',
     fact: 'The Quran speaks of Iram and its lofty pillars. Later tales say the city lies buried under the sands.',
     trial: [T('offline', 90), T('cleared', 4), T('dungeon', 120)] },
   { id: 'petra', name: 'Petra', where: 'Jordan', lat: 30.33, lon: 35.44, level: 14, kind: 'wonder',
     fact: 'The Nabataeans carved this city into rose-red cliffs more than 2,000 years ago.',
-    trial: [T('quests', 30), T('bounties', 5), T('streak', 5)] },
+    trial: [T('quests', 30), T('spots', 3), T('streak', 5)] },
   { id: 'rhodes', name: 'Colossus of Rhodes', where: 'Greece, about 280 BC', lat: 36.45, lon: 28.23, level: 16, kind: 'lost',
     fact: 'A bronze statue of the sun god Helios, about 33 m tall. An earthquake toppled it after only 54 years.',
-    trial: [T('stat:STR', 12), T('cleared', 5), T('offline', 120)] },
+    trial: [T('active', 150), T('cleared', 5), T('offline', 120)] },
   { id: 'vicfalls', name: 'Victoria Falls', where: 'Zambia and Zimbabwe', lat: -17.92, lon: 25.86, level: 18, kind: 'wonder',
     fact: 'Its older name is Mosi-oa-Tunya, the smoke that thunders. It is about 1,700 m wide and 108 m high.',
-    trial: [T('urges', 8), T('offline', 150), T('bounties', 6)] },
+    trial: [T('urges', 8), T('nature', 90), T('bounties', 6)] },
   { id: 'taj', name: 'Taj Mahal', where: 'India', lat: 27.18, lon: 78.04, level: 20, kind: 'wonder',
     fact: 'Shah Jahan built it in memory of his wife, Mumtaz Mahal. Work began around 1632 and took some 20 years.',
     trial: [T('stat:SOC', 10), T('streak', 7), T('reviews', 6)] },
   { id: 'lanka', name: 'The golden city of Lanka', where: 'Sri Lanka', lat: 7.3, lon: 80.6, level: 21, kind: 'story',
     fact: 'In the Ramayana, Lanka was the golden fortress of King Ravana, reached by a bridge built across the sea.',
-    trial: [T('stat:STR', 14), T('bounties', 7), T('quests', 40)] },
+    trial: [T('sides', 3), T('bounties', 7), T('quests', 40)] },
   { id: 'dwarka', name: 'Dwarka beneath the sea', where: 'Off Gujarat, India', lat: 22.24, lon: 68.6, level: 22, kind: 'story',
     fact: 'The Mahabharata tells how the sea swallowed Dwarka, the city of Krishna. Divers have found old stone blocks and anchors off this coast.',
     trial: [T('offline', 240), T('urges', 10), T('quests', 45)] },
@@ -390,31 +390,31 @@ export const PLACES = [
     trial: [T('quests', 45), T('dungeon', 240), T('reviews', 7)] },
   { id: 'babylon', name: 'Hanging Gardens of Babylon', where: 'Iraq', lat: 32.54, lon: 44.42, level: 24, kind: 'story',
     fact: 'Ancient writers described green terraces rising like a hill. No ruins have been found, and some think they stood in Nineveh.',
-    trial: [T('bounties', 10), T('stat:VIT', 15), T('cleared', 8)] },
+    trial: [T('bounties', 10), T('nature', 120), T('cleared', 8)] },
   { id: 'kathmandu', name: 'Kathmandu, once a lake', where: 'Nepal', lat: 27.7, lon: 85.32, level: 25, kind: 'story',
     fact: 'The Swayambhu Purana tells how Manjushri cut a gorge with his sword and drained a lake. Geologists agree that the valley was once under water.',
-    trial: [T('stat:SPR', 15), T('offline', 240), T('urges', 12)] },
+    trial: [T('stat:SPR', 15), T('spots', 4), T('urges', 12)] },
   { id: 'ararat', name: 'Noah\'s Ark on Ararat', where: 'After the Great Flood', lat: 39.7, lon: 44.3, level: 26, kind: 'story',
     fact: 'In Genesis, the Ark came to rest on the mountains of Ararat. Stories of a great flood were also told in Mesopotamia and in India.',
     trial: [T('streak', 10), T('offline', 300), T('stat:SOC', 12)] },
   { id: 'wall', name: 'Great Wall of China', where: 'China', lat: 40.43, lon: 116.57, level: 28, kind: 'wonder',
     fact: 'Built and rebuilt over some 2,000 years. All its known sections together measure about 21,000 km.',
-    trial: [T('quests', 60), T('dungeon', 400), T('cleared', 10)] },
+    trial: [T('quests', 60), T('dungeon', 400), T('active', 300)] },
   { id: 'angkor', name: 'Angkor Wat', where: 'Cambodia', lat: 13.41, lon: 103.87, level: 30, kind: 'wonder',
     fact: 'Built in the early 1100s, it is the largest religious monument in the world. Its towers stand for the peaks of Mount Meru.',
-    trial: [T('stat:SPR', 20), T('reviews', 10), T('streak', 12)] },
+    trial: [T('stat:SPR', 20), T('spots', 5), T('streak', 12)] },
   { id: 'ys', name: 'The drowned city of Ys', where: 'Brittany, France', lat: 48.1, lon: -4.6, level: 32, kind: 'story',
     fact: 'Breton legend tells of a city below sea level, kept dry by a great gate, until the night someone opened it.',
     trial: [T('offline', 360), T('urges', 16), T('quests', 70)] },
   { id: 'fuji', name: 'Mount Fuji', where: 'Japan', lat: 35.36, lon: 138.73, level: 33, kind: 'wonder',
     fact: 'The highest mountain in Japan at 3,776 m. It last erupted in 1707.',
-    trial: [T('stat:STR', 30), T('offline', 420), T('bounties', 14)] },
+    trial: [T('active', 400), T('offline', 420), T('bounties', 14)] },
   { id: 'penglai', name: 'Penglai, island of immortals', where: 'The eastern sea', lat: 35.0, lon: 123.6, level: 34, kind: 'story',
     fact: 'Chinese legend tells of an island where nobody grows old. The First Emperor sent ships to look for it.',
     trial: [T('stat:VIT', 25), T('reviews', 12), T('bounties', 15)] },
   { id: 'reef', name: 'Great Barrier Reef', where: 'Australia', lat: -18.29, lon: 147.7, level: 36, kind: 'wonder',
     fact: 'The largest coral reef system on Earth, about 2,300 km long, built by tiny coral animals.',
-    trial: [T('urges', 20), T('quests', 80), T('cleared', 14)] },
+    trial: [T('nature', 240), T('quests', 80), T('cleared', 14)] },
   { id: 'moai', name: 'Moai of Rapa Nui', where: 'Easter Island, Chile', lat: -27.12, lon: -109.35, level: 39, kind: 'wonder',
     fact: 'The Rapa Nui people carved nearly 1,000 of these statues. Most stood with their backs to the sea, watching over the villages.',
     trial: [T('dungeon', 600), T('reviews', 14), T('streak', 14)] },
@@ -423,7 +423,7 @@ export const PLACES = [
     trial: [T('bounties', 20), T('offline', 600), T('quests', 90)] },
   { id: 'machu', name: 'Machu Picchu', where: 'Peru', lat: -13.16, lon: -72.55, level: 45, kind: 'wonder',
     fact: 'An Inca estate built around 1450, high in the Andes at 2,430 m. Its finest walls were fitted without mortar.',
-    trial: [T('stat:STR', 40), T('cleared', 20), T('offline', 700)] },
+    trial: [T('active', 600), T('cleared', 20), T('offline', 700)] },
   { id: 'aztlan', name: 'Aztlán', where: 'Mexico, place unknown', lat: 22.4, lon: -105.4, level: 47, kind: 'story',
     fact: 'The Mexica told of an island home they left long before they founded their great capital. Nobody knows where it was.',
     trial: [T('stat:SOC', 30), T('quests', 100), T('streak', 18)] },
@@ -435,16 +435,16 @@ export const PLACES = [
     trial: [T('bounties', 24), T('offline', 800), T('cleared', 22)] },
   { id: 'canyon', name: 'Grand Canyon', where: 'United States', lat: 36.05, lon: -112.14, level: 51, kind: 'wonder',
     fact: 'The Colorado River cut it over about five to six million years. It is more than 1,800 m deep at its deepest.',
-    trial: [T('quests', 120), T('dungeon', 900), T('bounties', 24)] },
+    trial: [T('quests', 120), T('dungeon', 900), T('sides', 8)] },
   { id: 'aurora', name: 'Northern Lights', where: 'Iceland', lat: 64.26, lon: -21.13, level: 55, kind: 'wonder',
     fact: 'Particles from the Sun strike gases high in the air and make them glow green, pink and violet.',
-    trial: [T('offline', 900), T('stat:SPR', 40), T('cleared', 25)] },
+    trial: [T('nature', 400), T('stat:SPR', 40), T('cleared', 25)] },
   { id: 'shambhala', name: 'Shambhala', where: 'Beyond the Himalaya, place unknown', lat: 32.5, lon: 84.0, level: 57, kind: 'story',
     fact: 'Tibetan Buddhist texts describe a hidden kingdom of peace, ringed by snow mountains.',
     trial: [T('stat:SPR', 50), T('urges', 40), T('reviews', 25)] },
   { id: 'everest', name: 'Mount Everest', where: 'Nepal and China', lat: 27.99, lon: 86.93, level: 60, kind: 'wonder',
     fact: 'The highest point on Earth at 8,849 m, called Sagarmatha in Nepal. Tenzing Norgay and Edmund Hillary first stood on top in 1953.',
-    trial: [T('streak', 30), T('quests', 150), T('offline', 1200)] },
+    trial: [T('streak', 30), T('quests', 150), T('active', 900)] },
   { id: 'atlantis', name: 'Atlantis', where: 'Place unknown', lat: 31, lon: -30, level: 70, kind: 'story',
     fact: 'Plato wrote of a great island beyond the Pillars of Hercules that sank in a single day and night. Nobody has ever found it.',
     trial: [T('urges', 50), T('offline', 1500), T('streak', 45)] },
@@ -459,6 +459,10 @@ export const TASK_TEXT = {
   offline: n => `Spend ${n} minutes offline on expeditions`,
   cleared: n => `Clear every quest on ${n} days`,
   streak: n => `Reach a ${n}-day streak`,
+  active: n => `Be active for ${n} minutes`,
+  nature: n => `Spend ${n} minutes in nature`,
+  spots: n => `Add ${n} new place${n === 1 ? '' : 's'} to your own map`,
+  sides: n => `Finish ${n} side quests`,
 };
 
 // Weekly treks: real routes, one a week in turn. The distance is set from your
@@ -473,3 +477,120 @@ export const TREKS = [
   { id: 'amazon', name: 'Paddle the Amazon', km: 6400, land: 'river', color: '#3FA36E', about: 'The largest river on Earth by the water it carries, about 6,400 km long.' },
 ];
 export const TREK = { share: 0.7, min: 60, gold: 50, goldPerRank: 25 };
+
+// ---------- Explore: moving, nature and new places ----------
+// Weekly goals follow the research in docs/real-life-research.md, sections 4 and 8.
+export const EXPLORE = {
+  active: 150,        // active minutes a week (WHO: 150 moderate, or 75 hard)
+  nature: 120,        // minutes in nature a week
+  strength: 2,        // strength days a week
+  weekXp: 30, weekGold: 50, // for reaching the active or the nature goal
+  dailyMin: 120,      // minutes a day that earn XP
+  withXp: 5,          // moving with someone
+  bestXp: 10,         // a personal best
+  spotXp: 20, ringXp: 5, // a new place, more for each ring further out
+  visitXp: 5,         // going back to a place, once a day
+  spotDaily: 3,       // new places a day that earn the full XP
+  sideXp: 30, sideGold: 20,
+  maxSpots: 200,
+  lateDays: 1,        // activities from yesterday still earn XP, older ones only go in the log
+};
+// Talk test (CDC). `count` turns minutes into active minutes: hard counts double.
+// Easy movement counting half is our own rule, so every walk moves the bar.
+export const EFFORTS = [
+  { id: 'easy', name: 'Easy', about: 'I could sing', count: 0.5, xp: 0.4 },
+  { id: 'moderate', name: 'Medium', about: 'I could talk, not sing', count: 1, xp: 0.6 },
+  { id: 'hard', name: 'Hard', about: 'Only a few words', count: 2, xp: 0.9 },
+];
+export const MOVES = [
+  { id: 'walk', name: 'Walk', did: 'walk', stat: 'STR', art: 'boot', dist: true, effort: 'moderate' },
+  { id: 'run', name: 'Run', did: 'run', stat: 'STR', art: 'shoe', dist: true, effort: 'hard' },
+  { id: 'ride', name: 'Bike ride', did: 'ride', stat: 'STR', art: 'bike', dist: true, effort: 'moderate' },
+  { id: 'hike', name: 'Hike', did: 'hike', stat: 'STR', art: 'peak', dist: true, effort: 'moderate', nature: true },
+  { id: 'gym', name: 'Gym', did: 'gym session', stat: 'STR', art: 'STR', effort: 'moderate', strength: true },
+  { id: 'home', name: 'Home workout', did: 'home workout', stat: 'STR', art: 'house', effort: 'moderate', strength: true },
+  { id: 'sport', name: 'Sport', did: 'game', stat: 'STR', art: 'ball', effort: 'hard' },
+  { id: 'swim', name: 'Swim', did: 'swim', stat: 'STR', art: 'wave', dist: true, effort: 'moderate' },
+  { id: 'dance', name: 'Dance', did: 'dance', stat: 'SPR', art: 'note', effort: 'moderate' },
+  { id: 'yoga', name: 'Yoga or stretching', did: 'yoga session', stat: 'VIT', art: 'SPR', effort: 'easy' },
+  { id: 'outside', name: 'Quiet time in nature', did: 'quiet time', stat: 'VIT', art: 'tree', effort: 'easy', nature: true, still: true },
+];
+// Real distances to measure your own kilometres against
+export const DISTANCES = [
+  { km: 5, name: 'your first 5 km' },
+  { km: 21.1, name: 'a half marathon' },
+  { km: 42.2, name: 'a full marathon' },
+  { km: 135, name: "the length of the Hadrian's Wall Path" },
+  { km: 446, name: 'the length of the Grand Canyon' },
+  { km: 780, name: 'the Camino de Santiago' },
+  { km: 6650, name: 'the length of the Nile' },
+  { km: 40075, name: 'once around the Earth' },
+];
+
+// Places you find in your own life. They light up the explorer map.
+export const SPOT_KINDS = [
+  { id: 'park', name: 'Park or garden', stat: 'VIT', art: 'tree', land: 'forest', color: '#8FD16F' },
+  { id: 'water', name: 'River, lake or sea', stat: 'SPR', art: 'wave', land: 'water', color: '#5FC8DC' },
+  { id: 'hill', name: 'Hill or viewpoint', stat: 'STR', art: 'peak', land: 'hill', color: '#DCE6EE' },
+  { id: 'temple', name: 'Temple or old site', stat: 'INT', art: 'temple', land: 'stone', color: '#F2955A' },
+  { id: 'town', name: 'Street or market', stat: 'SPR', art: 'house', land: 'town', color: '#E8B84A' },
+  { id: 'food', name: 'Café or food', stat: 'SOC', art: 'cup', land: 'town', color: '#E8B84A' },
+  { id: 'learn', name: 'Library or museum', stat: 'INT', art: 'INT', land: 'town', color: '#F6ECD2' },
+  { id: 'sport', name: 'Sport ground', stat: 'STR', art: 'ball', land: 'field', color: '#8FD16F' },
+  { id: 'friend', name: "A friend's place", stat: 'SOC', art: 'VIT', land: 'town', color: '#F27368' },
+];
+export const DIRS = ['North', 'North-east', 'East', 'South-east', 'South', 'South-west', 'West', 'North-west'];
+// Rings around your camp. `at` is used when you pick a distance by hand.
+export const RINGS = [
+  { max: 1, name: 'Under 1 km', at: 0.6 },
+  { max: 5, name: '1 to 5 km', at: 2.6 },
+  { max: 20, name: '5 to 20 km', at: 10 },
+  { max: 100, name: '20 to 100 km', at: 45 },
+  { max: 1000, name: '100 to 1,000 km', at: 320 },
+  { max: Infinity, name: 'Over 1,000 km', at: 3000 },
+];
+
+// Side quests: one from each group every week
+export const SIDES = [
+  // go somewhere
+  { id: 's-lane', group: 'go', name: 'Take a street you have never walked', stat: 'SPR', spot: true },
+  { id: 's-oldest', group: 'go', name: 'Find the oldest building near you', stat: 'INT', spot: true },
+  { id: 's-view', group: 'go', name: 'Reach the highest spot you can walk to', stat: 'STR', spot: true },
+  { id: 's-stop', group: 'go', name: 'Get off one stop early and walk the rest', stat: 'STR' },
+  { id: 's-market', group: 'go', name: 'Visit a local market and buy something you have never tried', stat: 'SPR', spot: true },
+  { id: 's-museum', group: 'go', name: 'Visit a museum, gallery or library', stat: 'INT', spot: true },
+  { id: 's-heritage', group: 'go', name: 'Visit a temple or old site and notice three details', stat: 'INT', spot: true },
+  { id: 's-lost', group: 'go', name: 'Walk 30 minutes with no destination and no map', stat: 'SPR' },
+  // into nature
+  { id: 's-sit', group: 'nature', name: 'Sit by water for 15 minutes, phone away', stat: 'SPR', spot: true },
+  { id: 's-dawn', group: 'nature', name: 'Be outside when the sun comes up', stat: 'VIT' },
+  { id: 's-awe', group: 'nature', name: 'Take a 15-minute awe walk: look for things that amaze you', stat: 'SPR' },
+  { id: 's-stars', group: 'nature', name: 'Look at the night sky for 10 minutes', stat: 'SPR' },
+  { id: 's-trees', group: 'nature', name: 'Find three kinds of trees and learn one name', stat: 'INT' },
+  { id: 's-picnic', group: 'nature', name: 'Eat a meal outside', stat: 'VIT' },
+  { id: 's-park', group: 'nature', name: 'Visit a park you have never been to', stat: 'VIT', spot: true },
+  { id: 's-birds', group: 'nature', name: 'Sit still and count the birds you hear', stat: 'SPR' },
+  // with people
+  { id: 's-walk2', group: 'people', name: 'Take a walk with a friend or family', stat: 'SOC' },
+  { id: 's-cook', group: 'people', name: 'Cook for someone, or with someone', stat: 'SOC' },
+  { id: 's-game', group: 'people', name: 'Play a sport or a board game with people', stat: 'SOC' },
+  { id: 's-elder', group: 'people', name: 'Ask an older person about their life at your age', stat: 'SOC' },
+  { id: 's-event', group: 'people', name: 'Go to a free event near you', stat: 'SOC', spot: true },
+  { id: 's-help', group: 'people', name: 'Give an hour of help to someone or somewhere', stat: 'SOC' },
+  { id: 's-meet', group: 'people', name: 'Meet someone face to face you only text with', stat: 'SOC' },
+  { id: 's-table', group: 'people', name: 'Have a meal where every phone stays off the table', stat: 'SOC' },
+];
+export const SIDE_GROUPS = [
+  { id: 'go', name: 'Go somewhere' },
+  { id: 'nature', name: 'Into nature' },
+  { id: 'people', name: 'With people' },
+];
+TITLES.push(
+  { id: 'moving', name: 'On the Move', about: 'Reached 150 active minutes in a week' },
+  { id: 'green-hours', name: 'Green Hours', about: 'Spent 120 minutes in nature in a week' },
+  { id: 'pathfinder', name: 'Pathfinder', about: 'Added 10 places to your own map' },
+  { id: 'cartographer', name: 'Cartographer', about: 'Added 50 places to your own map' },
+  { id: 'far-horizon', name: 'Far Horizon', about: 'Found a place more than 100 km from camp' },
+  { id: 'marathoner', name: 'Marathon Legs', about: 'Moved 42.2 km under your own power' },
+  { id: 'side-quester', name: 'Side Quester', about: 'Finished 10 side quests' },
+);

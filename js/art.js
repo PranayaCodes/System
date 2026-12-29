@@ -70,6 +70,44 @@ const ITEMS = {
     '...K....', '..KFK...', '..KFFK..', '.KFffFK.', 'KFfFFfFK', 'KfFFFFfK', '.KfFFfK.', '..KKKK..'] },
   shield: { w: 8, h: 9, pal: { s: '#6FB7E0', S: '#BFE3F5' }, rows: [
     'KKKKKKKK', 'KSsssssK', 'KSsssssK', 'KSsssssK', '.KsssssK', '.KSsssK.', '..KssK..', '...KK...', '........'] },
+  boot: { w: 11, h: 10, pal: { l: '#A8743C', L: '#7A4E2A', t: '#E8D2A0', s: '#8E96A3' }, rows: [
+    '..KKKKK....', '..KlllK....', '..KtltK....', '..KlllK....', '..KtltKK...',
+    '..KllllKKK.', '..KlllllllK', '..KLLLLLLLK', '..KsKsKsKsK', '...K.K.K.K.'] },
+  shoe: { w: 12, h: 8, pal: { r: '#D9423A', R: '#9A2A26', w: '#F6ECD2' }, rows: [
+    '.KK.........', 'KrrKK.KK....', 'KrrrrKwrK...', 'KrrrrwrwrKK.', 'KRrrrrwrrrrK',
+    'KRRRrrrrrrrK', 'KwwwwwwwwwwK', '.KKKKKKKKKK.'] },
+  bike: { w: 14, h: 9, pal: { r: '#E8B84A', w: '#C9D0D8', s: '#8E96A3' }, rows: [
+    '...sss....ss..', '....r......s..', '....rrrrrrrr..', '....rr...r.r..', '.www.rr.r.www.',
+    'w..rr.rr.w.r.w', 'w..rrrrr.w.r.w', 'w...w....w...w', '.www......www.'] },
+  peak: { w: 12, h: 9, pal: { w: '#F2F6F8', s: '#9AA3AE', S: '#7A848F', D: '#525B65' }, rows: [
+    '....KK......', '...KwwK.....', '..KwwwsK.KK.', '..KwsssKKwwK', '.KSsssDDKwsK',
+    '.KSssDDDSsDK', 'KSSssDDSSsDK', 'KSsssDDSssDK', 'KKKKKKKKKKKK'] },
+  ball: { w: 10, h: 10, pal: { w: '#EADFC4' }, rows: [
+    '...KKKK...', '.KKwwwwKK.', '.KwwKKwwK.', 'KwwKKKKwwK', 'KwwKKKKwwK',
+    'KKwwKKwwKK', 'KKwwwwwwKK', '.KwKwwKwK.', '.KKKwwKKK.', '...KKKK...'] },
+  wave: { w: 12, h: 9, pal: { b: '#4FB6D6', B: '#23708F', w: '#DFF3FA' }, rows: [
+    '...KKKK.....', '..KbbbbK....', '.KbbwwbbK...', '.KbwKKwbK...', 'KbbK..KbK.KK',
+    'KbbK...K.KbK', 'KbbbKKKKKbbK', 'KBbbbbbbbbBK', '.KKKKKKKKKK.'] },
+  note: { w: 10, h: 10, pal: { v: '#B79AF0', V: '#E4D8FF' }, rows: [
+    '...KKKKKKK', '...KvvvvvK', '...KvKKKvK', '...KvK.KvK', '...KvK.KvK',
+    '.KKKvKKKvK', 'KvvvvKvvvK', 'KvVvvKVvvK', '.KvvK.KvK.', '..KK...K..'] },
+  tree: { w: 10, h: 11, pal: { L: '#8FD16F', g: '#3FA34D', G: '#256B34', w: '#8A5A2E', W: '#5C3A1C' }, rows: [
+    '....KK....', '..KKLgKK..', '.KLLgggGK.', '.KLggggGK.', 'KLggLggGGK',
+    'KgLgggggGK', 'KGggggGGGK', '.KKGKKGKK.', '...KwWK...', '...KwWK...',
+    '..KKKKKK..'] },
+  temple: { w: 12, h: 11, pal: { g: '#FFD98A', r: '#B0482E', s: '#C9A56A', S: '#8A6A42', d: '#2A1D12' }, rows: [
+    '.....KK.....', '....KggK....', '...KKrrKK...', '..KrrrrrrK..', '...KsddsK...',
+    '.KKrrrrrrKK.', 'KrrrrrrrrrrK', '.KKsSddSsKK.', '..KsSddSsK..', '.KssssssssK.',
+    '.KKKKKKKKKK.'] },
+  house: { w: 11, h: 10, pal: { r: '#C2553A', c: '#8E96A3', w: '#EADFC4', y: '#FFD23F', d: '#6B4220' }, rows: [
+    '.....K.....', '....KrK.KK.', '...KrrrKcK.', '..KrrrrrKK.', '.KrrrrrrrK.',
+    'KKKKKKKKKKK', '.KwwwwwwwK.', '.KwyywddwK.', '.KwyywddwK.', '.KKKKKKKKK.'] },
+  cup: { w: 11, h: 9, pal: { w: '#F6ECD2', W: '#C9A56A', s: '#A9B6A2' }, rows: [
+    '..s...s....', '...s.s.....', 'KKKKKKKKK..', 'KwwwwwwwKK.', 'KwwwwwwwK.K',
+    'KwwwwwwwK.K', 'KWwwwwwWKK.', '.KWWWWWK...', '..KKKKK....'] },
+  camp: { w: 12, h: 9, pal: { o: '#F2B65A', O: '#B5672A', d: '#3A1E10' }, rows: [
+    '.....KK.....', '....KooK....', '....KoOK....', '...KooOOK...', '...KodOOK...',
+    '..KooddOOK..', '..KodddOOK..', '.KoodddOOOK.', 'KKKKKKKKKKKK'] },
   toucan: { w: 11, h: 8, pal: { b: '#26303A', w: '#FFFFFF', y: '#FFD23F', o: '#FF8A2A' }, rows: [
     '.KKKK......', 'KbbwbKKKKK.', 'KbyyyKooooK', 'KbyybKKKKK.', 'KbbbbK.....', '.KbbbK.....', '..KbbK.....', '...KK......'] },
 };
@@ -77,7 +115,7 @@ export function item(name, size = 28, cls = '') {
   const it = ITEMS[name];
   if (!it) return '';
   const m = Math.max(it.w, it.h);
-  return `<span class="item ${cls}" style="width:${size}px;height:${size}px">${svg(m, m, px(it.rows, it.pal, Math.floor((m - it.w) / 2), Math.floor((m - it.h) / 2)), name)}</span>`;
+  return `<span class="item ${cls}" style="width:${size}px;height:${size}px">${svg(m, m, px(it.rows, it.pal, Math.floor((m - it.w) / 2), Math.floor((m - it.h) / 2)))}</span>`;
 }
 export const gadget = (id, size = 28) => item(id, size, 'gadget');
 export const coin = (size = 20) => item('coin', size, 'coin');
@@ -94,6 +132,9 @@ const TABS = {
   unplug: { w: 12, h: 12, pal: { s: '#8E96A3', S: '#C9D0D8', d: '#0E1813', g: '#4FE0A0', G: '#2FA36E', r: '#F27368' }, rows: [
     '..KKKKKKK...', '..KSSSSSK...', '..KdddddK...', '..KddgddK...', '..KdgGddKK..', '..KdgGgdK...',
     '..KddGgGK...', '..KddGddK...', '..KddGddK...', '..KsssssK...', '..KsKKKsK...', '..KKKKKKK...'] },
+  explore: { w: 12, h: 10, pal: { p: '#E9D7AC', P: '#C9A96C', g: '#5E9A4C', b: '#3F9CB8', r: '#E0523F', w: '#FFF6D0' }, rows: [
+    '......KKK...', '.....KrrrK..', 'KKKKKKrwrKKK', 'KpppPKrrrKpK', 'KpgpPpKrKPpK',
+    'KggpPppKpPgK', 'KppbPpbpbPgK', 'KpbpPbppbPpK', 'KpppPppppPpK', 'KKKKKKKKKKKK'] },
   shop: { w: 12, h: 10, pal: ITEMS.chest.pal, rows: ITEMS.chest.rows },
   review: { w: 10, h: 10, pal: { m: '#FFE08A', y: '#FFF6D0' }, rows: [
     '..KKKK....', '.KmmmmK...', 'KmmmKK....', 'KmmK...y..', 'KmmK..yyy.',
@@ -135,6 +176,9 @@ const P = {
   pin: '<path d="M12 21l-6-8V7l3-3h6l3 3v6zM11 9h2v2h-2z"/>',
   phone: '<path d="M7 3h10v18H7zM11 18h2"/>',
   hand: '<path d="M8 12V5h2v6V3h2v8V4h2v7V6h2v9l-3 6H9l-4-7 1-2z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M12 18v-7M9 13l3-3 3 3"/>',
+  swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
   compass: '<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM15 9l-2 4-4 2 2-4z"/>',
 };
 export function icon(name, cls = '') {
