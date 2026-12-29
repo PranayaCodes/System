@@ -63,8 +63,8 @@ a { color: var(--teal); }
 #scene .sun { display: none; position: absolute; top: 14vh; right: 8vw; width: 64px; height: 64px; background: #EADFC4; opacity: .9; box-shadow: 0 0 0 10px rgba(234, 223, 196, .06), 0 0 0 22px rgba(234, 223, 196, .03); clip-path: polygon(25% 0, 75% 0, 75% 12.5%, 87.5% 12.5%, 87.5% 25%, 100% 25%, 100% 75%, 87.5% 75%, 87.5% 87.5%, 75% 87.5%, 75% 100%, 25% 100%, 25% 87.5%, 12.5% 87.5%, 12.5% 75%, 0 75%, 0 25%, 12.5% 25%, 12.5% 12.5%, 25% 12.5%); }
 body[data-sky=dawn] #scene .sun, body[data-sky=dusk] #scene .sun { background: #F2955A; top: auto; bottom: 30vh; }
 body[data-sky=day] #scene .sun { background: #F6E7B0; opacity: .55; }
-#scene .rays { position: absolute; inset: 0; opacity: 0; background: repeating-linear-gradient(115deg, transparent 0 80px, rgba(200, 240, 170, .05) 80px 120px, transparent 120px 220px); mask: linear-gradient(180deg, #000 0%, transparent 70%); }
-body[data-sky=day] #scene .rays, body[data-sky=dawn] #scene .rays { opacity: 1; }
+#scene .beams { position: absolute; inset: 0; opacity: 0; background: repeating-linear-gradient(115deg, transparent 0 80px, rgba(200, 240, 170, .05) 80px 120px, transparent 120px 220px); mask: linear-gradient(180deg, #000 0%, transparent 70%); }
+body[data-sky=day] #scene .beams, body[data-sky=dawn] #scene .beams { opacity: 1; }
 #scene .mist { position: absolute; left: 0; right: 0; bottom: 18vh; height: 12vh; background: linear-gradient(180deg, transparent, rgba(180, 210, 195, .05), transparent); }
 #scene .stars { position: absolute; inset: 0; opacity: 0; background-image: radial-gradient(2px 2px at 12% 22%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 30% 18%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 52% 26%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 70% 16%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 86% 30%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 20% 40%, #fff 50%, transparent 51%), radial-gradient(2px 2px at 62% 42%, #fff 50%, transparent 51%); }
 body[data-sky=night] #scene .stars, body[data-sky=dusk] #scene .stars { opacity: .5; }

@@ -22,7 +22,7 @@ function setSky() {
 }
 function buildScene() {
   const sc = document.getElementById('scene');
-  if (sc) sc.innerHTML = `<div class="stars"></div><div class="rays"></div><div class="sun"></div>${cloud()}<div class="mist"></div>${hills()}`;
+  if (sc) sc.innerHTML = `<div class="stars"></div><div class="beams"></div><div class="sun"></div>${cloud()}<div class="mist"></div>${hills()}`;
 }
 
 function render() {
