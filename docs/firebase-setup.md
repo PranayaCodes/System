@@ -1,44 +1,63 @@
 # Turn on "Continue with Google"
 
 The website version of The System uses Firebase for Google sign-in and for saving
-each player's progress (Firestore). It is free on Firebase's Spark plan. This takes
-about 10 minutes and needs a computer for the last step.
+each player's progress (Firestore). It fits in Firebase's free Spark plan, so you
+don't need to add a card. This takes about 10 minutes, all in the browser.
+
+Firebase moves its menus around now and then. If a name below doesn't match, look for
+**Authentication** and **Firestore** in the left menu.
 
 ## 1. Create the Firebase project
 1. Go to https://console.firebase.google.com and sign in with your Google account.
-2. Click **Create a project**, name it (for example `the-system`), and finish. Google
-   Analytics is not needed.
+2. Create a new project and name it, for example `the-system`. Google Analytics is not
+   needed.
 
 ## 2. Turn on Google sign-in
-1. In the left menu open **Build → Authentication**, then **Get started**.
-2. Under **Sign-in method**, choose **Google**, switch it on, pick your support email
-   and **Save**.
+1. In the left menu open **Security → Authentication** (older consoles: **Build →
+   Authentication**), then **Get started**.
+2. On the **Sign-in method** tab choose **Google**, switch it on, pick a support email
+   and **Save**. People may see that email when they sign in.
 
 ## 3. Create the database
-1. Open **Build → Firestore Database → Create database**.
-2. Pick a location close to you (for example `asia-south1`, Mumbai) and start in
-   **production mode**. The real rules come from `firestore.rules` in step 5.
+1. In the left menu open **Databases & Storage → Firestore** (older consoles: **Build →
+   Firestore Database**), then **Create database**.
+2. Choose **Standard edition** and keep the default database ID.
+3. Pick a location close to you, for example `asia-south1` (Mumbai). It can't be changed
+   later.
+4. Start in **production mode**, not test mode: test mode lets anyone read and change
+   the data. The real rules come from `firestore.rules` in step 5.
 
 ## 4. Get the web config
-1. Click the gear next to **Project Overview → Project settings**.
-2. Under **Your apps**, click the web icon `</>`, give it a nickname, leave
-   Firebase Hosting unticked, and **Register app**.
-3. Copy the `firebaseConfig` object it shows into `js/firebase-config.js`, replacing
-   `null`. (Or paste it to Claude and it will do this.)
+1. On the project overview page click the web icon `</>`, give the app a nickname, leave
+   Firebase Hosting unticked if it asks, and click **Register app**.
+2. Copy the `firebaseConfig` object it shows into `js/firebase-config.js`, replacing
+   `null`. (Or paste it to Claude and it will do this.) You can find it again under
+   **Project settings → General → Your apps**.
 
-These values are not secret. The rules in `firestore.rules` are what keep each
-player's save private.
+These values are not secret: every visitor's browser gets them. The rules in
+`firestore.rules` are what keep each player's save private.
 
 ## 5. Put the site online (Firebase Hosting)
-On a computer with Node.js installed, in this repository's folder:
+The easiest way needs nothing installed. In the Firebase console, open **Cloud Shell**
+from the menu on the right. The Firebase command is already there and signed in as you.
+Then run these one after another:
 
 ```bash
-npx firebase-tools login
+git clone https://github.com/PranayaCodes/System.git
 ```
 
 ```bash
-npx firebase-tools deploy --project YOUR-PROJECT-ID
+cd System
 ```
+
+```bash
+firebase deploy --project YOUR-PROJECT-ID
+```
+
+To update the site later, run `git pull` in that folder and deploy again.
+
+On your own computer with Node.js installed, run `npx firebase-tools login` once and
+then `npx firebase-tools deploy --project YOUR-PROJECT-ID` in this folder.
 
 This uploads the app and the database rules. Your app is then live at
 `https://YOUR-PROJECT-ID.firebaseapp.com` (and `.web.app`). Share the
